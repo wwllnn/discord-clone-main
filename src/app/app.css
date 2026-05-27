@@ -1,0 +1,148 @@
+.modal-backdrop {
+  /* Fades the dark modal overlay in. */
+  animation: modal-backdrop-in 140ms ease-out both;
+}
+
+.create-server-modal-panel {
+  /* Gives modals the small Discord-like pop-in motion. */
+  animation: modal-panel-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  transition:
+    height 240ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    max-height 240ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    transform 180ms ease-out,
+    opacity 180ms ease-out;
+  will-change: height, transform;
+}
+
+.create-server-step {
+  /* Each step inside the create-server modal slides in lightly. */
+  animation: modal-step-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.invite-voice-row {
+  /* The invite row waits, then collapses after the timer finishes. */
+  max-height: 32px;
+  overflow: hidden;
+  animation: invite-voice-row-out 180ms ease 10s both;
+}
+
+.invite-voice-progress {
+  /* CSS variables let the keyframe animate a conic-gradient timer ring. */
+  --invite-progress-angle: 0deg;
+  --invite-progress-color: var(--color-zinc-500);
+  --invite-progress-track: var(--color-zinc-700);
+
+  position: relative;
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border-radius: 999px;
+  color: var(--color-zinc-400);
+  padding: 5px;
+  background: conic-gradient(
+    from 0deg,
+    var(--invite-progress-track) 0deg,
+    var(--invite-progress-track) var(--invite-progress-angle),
+    var(--invite-progress-color) var(--invite-progress-angle),
+    var(--invite-progress-color) 360deg
+  );
+  animation: invite-voice-progress 9s linear both;
+}
+
+.invite-voice-progress::before {
+  /* The inner circle hides the middle of the gradient to make a thin ring. */
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border-radius: inherit;
+  background: var(--color-zinc-800);
+}
+
+.invite-voice-progress > svg {
+  position: relative;
+  z-index: 1;
+}
+
+@property --invite-progress-angle {
+  /* @property makes the custom angle variable animatable. */
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes modal-backdrop-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modal-panel-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes modal-step-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes invite-voice-progress {
+  from {
+    --invite-progress-angle: 0deg;
+  }
+
+  to {
+    --invite-progress-angle: 360deg;
+  }
+}
+
+@keyframes invite-voice-row-out {
+  from {
+    max-height: 32px;
+    opacity: 1;
+    padding-top: 0.25rem;
+    padding-bottom: 0.25rem;
+  }
+
+  to {
+    max-height: 0;
+    opacity: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    pointer-events: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Respect users who ask the OS for less animation. */
+  .modal-backdrop,
+  .create-server-modal-panel,
+  .create-server-step,
+  .invite-voice-row,
+  .invite-voice-progress {
+    animation: none;
+  }
+
+  .create-server-modal-panel {
+    transition: none;
+  }
+}

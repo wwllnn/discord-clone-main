@@ -1,0 +1,458 @@
+<div #messageScrollArea class="flex-1 overflow-y-auto flex flex-col" [class.opacity-0]="!messagePaneReady()" [ngClass]="mode() === 'dm' ? 'p-0' : 'py-4 sm:py-6'" (scroll)="handleMessageScroll()">
+  <div class="mt-auto w-full">
+    @if (mode() === 'server') {
+      @if (generalWelcomeVisible()) {
+        <!-- General channel keeps the welcome checklist above messages. -->
+        <section class="flex items-center justify-center" [ngClass]="hasChannelMessages() ? 'min-h-[430px] pb-6 pt-4' : 'min-h-[calc(100dvh-190px)]'">
+          <div class="w-full max-w-[400px] text-center">
+            <h3 class="text-3xl font-black leading-tight text-white">
+              Welcome to<br />{{ serverName() }}
+            </h3>
+            <p class="mx-auto mt-4 max-w-md text-sm leading-5 text-zinc-100">
+              This is your brand new, shiny server. Here are some steps to help you get started. For more, check out our <span class="text-sky-400">Getting Started guide</span>.
+            </p>
+
+            <div class="mt-5 grid gap-2">
+              <button class="flex h-14 cursor-pointer items-center gap-3 rounded-lg border border-white/10 bg-zinc-800 px-4 text-left text-sm font-bold text-white transition hover:bg-zinc-800" type="button" (click)="inviteModalOpened.emit()">
+                <span class="grid size-7 place-items-center rounded bg-indigo-500 text-base">📨</span>
+                <span class="min-w-0 flex-1 truncate">Invite your friends</span>
+                <svg lucideChevronRight class="size-5 text-zinc-400" aria-hidden="true"></svg>
+              </button>
+              <button class="flex h-14 items-center gap-3 rounded-lg border border-white/10 bg-zinc-800 px-4 text-left text-sm font-bold text-white transition hover:bg-zinc-800">
+                <span class="grid size-7 place-items-center rounded bg-emerald-500 text-base">🎨</span>
+                <span class="min-w-0 flex-1 truncate">Personalize your server with an icon</span>
+                <svg lucideChevronRight class="size-5 text-zinc-400" aria-hidden="true"></svg>
+              </button>
+              <button class="flex h-14 items-center gap-3 rounded-lg border border-white/10 bg-zinc-800 px-4 text-left text-sm font-bold text-white transition hover:bg-zinc-800" [ngClass]="hasChannelMessages() ? 'text-zinc-400' : 'text-white'">
+                <span class="grid size-7 place-items-center rounded bg-sky-500 text-base" [class.opacity-60]="hasChannelMessages()">✈</span>
+                <span class="min-w-0 flex-1 truncate">Send your first message</span>
+                @if (hasChannelMessages()) {
+                  <span class="grid size-6 place-items-center rounded-full bg-emerald-500/70 text-emerald-50/80">
+                    <svg lucideCheck class="size-4" aria-hidden="true"></svg>
+                  </span>
+                } @else {
+                  <svg lucideChevronRight class="size-5 text-zinc-400" aria-hidden="true"></svg>
+                }
+              </button>
+              <button class="flex h-14 items-center gap-3 rounded-lg border border-white/10 bg-zinc-800 px-4 text-left text-sm font-bold text-white transition hover:bg-zinc-800" [ngClass]="downloadAppStepCompleted() ? 'text-zinc-400' : 'text-white'" (click)="downloadModalOpened.emit()">
+                <span class="grid size-7 place-items-center rounded bg-emerald-500 text-base" [class.opacity-60]="downloadAppStepCompleted()">⬇</span>
+                <span class="min-w-0 flex-1 truncate">Download the Discord App</span>
+                @if (downloadAppStepCompleted()) {
+                  <span class="grid size-6 place-items-center rounded-full bg-emerald-500/70 text-emerald-50/80">
+                    <svg lucideCheck class="size-4" aria-hidden="true"></svg>
+                  </span>
+                } @else {
+                  <svg lucideChevronRight class="size-5 text-zinc-400" aria-hidden="true"></svg>
+                }
+              </button>
+              <button class="flex h-14 items-center gap-3 rounded-lg border border-white/10 bg-zinc-800 px-4 text-left text-sm font-bold text-white transition hover:bg-zinc-800">
+                <span class="grid size-7 place-items-center rounded bg-indigo-500 text-base">🎮</span>
+                <span class="min-w-0 flex-1 truncate">Add your first app</span>
+                <svg lucideChevronRight class="size-5 text-zinc-400" aria-hidden="true"></svg>
+              </button>
+            </div>
+          </div>
+        </section>
+      } @else {
+        <div class="mb-6 border-b border-white/10 px-4 pb-5 sm:mb-8 sm:px-5 sm:pb-6">
+          <div class="mb-4 grid size-12 place-items-center rounded-2xl bg-indigo-500 text-base font-bold shadow-lg shadow-black/20 sm:size-16 sm:text-lg">#</div>
+          <h3 class="break-words text-2xl font-bold">Welcome to #{{ channel().name }}</h3>
+          <p class="mt-2 max-w-2xl text-sm leading-6 text-zinc-400">{{ channel().description }} This channel is driven by selected server and selected channel state.</p>
+        </div>
+      }
+
+      <div>
+        @for (row of groupedMessages(); track row.message.id) {
+          @let message = row.message;
+          @if (row.showDateDivider) {
+            <div class="relative flex items-center justify-center pt-4 pb-0 px-4 sm:px-5 text-xs font-bold text-zinc-500">
+              <span class="h-px flex-1 bg-white/10"></span>
+              <span class="px-4">{{ formatDateLabel(row.dateLabel) }}</span>
+              <span class="h-px flex-1 bg-white/10"></span>
+            </div>
+          }
+          <article class="group relative flex items-start gap-3 rounded px-4 transition hover:bg-zinc-800/70 sm:gap-4 sm:px-5" [ngClass]="row.compact ? 'mt-0 py-0.5' : row.showDateDivider ? 'mt-2 py-0.5' : 'mt-5 py-0.5 sm:mt-7'">
+            <ng-container *ngTemplateOutlet="messageActions; context: { message: message }"></ng-container>
+            @if (row.compact) {
+              <div class="relative w-9 shrink-0 sm:w-10">
+                <time class="absolute right-0 top-0.5 whitespace-nowrap text-[11px] font-medium leading-5 tracking-tight text-zinc-500 opacity-0 transition group-hover:opacity-100">{{ formatCompactTime(message.time) }}</time>
+              </div>
+            } @else {
+              <button class="mt-0.5 grid size-9 shrink-0 place-items-center rounded-full text-xs font-bold text-white sm:size-10" [ngClass]="messageAuthorAvatarClass(message.authorId)" (click)="openProfile(message.authorId)" [attr.aria-label]="'Open profile for ' + messageAuthorName(message.authorId)">
+                {{ messageAuthorInitials(message.authorId) }}
+              </button>
+            }
+            <div class="min-w-0 flex-1 pr-10">
+              @if (!row.compact) {
+                <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1 leading-5">
+                  <button class="text-sm font-semibold leading-5 text-zinc-100 hover:underline" (click)="openProfile(message.authorId)">{{ messageAuthorName(message.authorId) }}</button>
+                  <time class="text-xs text-zinc-500">{{ formatDisplayTime(message.time) }}</time>
+                </div>
+              }
+              <p class="max-w-full text-sm leading-5 text-zinc-300" [class.mt-1]="!row.compact">{{ message.text }}</p>
+              <ng-container *ngTemplateOutlet="reactionPills; context: { message: message }"></ng-container>
+            </div>
+          </article>
+        } @empty {
+          <div class="rounded-lg border border-dashed border-white/10 px-4 py-8 text-center text-sm text-zinc-400">
+            No messages in #{{ channel().name }} yet.
+          </div>
+        }
+      </div>
+    } @else {
+      @if (directUser(); as friend) {
+        <div class="flex flex-col py-6">
+          <section class="border-b border-white/10 px-4 pb-6 sm:px-6">
+            <button class="grid size-20 place-items-center rounded-full text-2xl font-black text-zinc-950 shadow-lg shadow-black/20" [ngClass]="memberAvatarClass(friend)" (click)="profileOpened.emit(friend.id)" [attr.aria-label]="'Open profile for ' + friend.name">{{ memberInitials(friend) }}</button>
+            <button class="mt-4 block break-words text-left text-3xl font-black leading-8 text-white hover:underline" (click)="profileOpened.emit(friend.id)">{{ friend.name }}</button>
+            <p class="mt-4 text-2xl font-black leading-7 text-white">{{ friend.username }}</p>
+            <p class="mt-6 text-sm font-medium leading-6 text-zinc-100">This is the beginning of your direct message history with <span class="font-bold text-white">{{ friend.name }}</span>.</p>
+            <div class="mt-4 flex flex-wrap items-center gap-2 text-sm font-semibold text-zinc-100">
+              <span>No servers in common</span>
+              <span class="text-zinc-600">•</span>
+              <button class="h-8 cursor-pointer rounded-md bg-zinc-800 px-3 text-sm font-bold text-white transition hover:bg-zinc-700" type="button">Remove Friend</button>
+              <button class="h-8 cursor-pointer rounded-md bg-zinc-800 px-3 text-sm font-bold text-white transition hover:bg-zinc-700" type="button">Block</button>
+            </div>
+          </section>
+
+          <div>
+            @for (row of groupedDirectMessages(); track row.message.id) {
+              @let message = row.message;
+              @if (row.showDateDivider) {
+                <div class="relative flex items-center justify-center pt-4 pb-0 px-4 sm:px-6 text-xs font-bold text-zinc-500">
+                  <span class="h-px flex-1 bg-white/10"></span>
+                  <span class="px-4">{{ formatDateLabel(row.dateLabel) }}</span>
+                  <span class="h-px flex-1 bg-white/10"></span>
+                </div>
+              }
+              <article class="group relative flex items-start gap-3 rounded px-4 transition hover:bg-zinc-800/70 sm:gap-4 sm:px-6" [ngClass]="row.compact ? 'mt-0 py-0.5' : row.showDateDivider ? 'mt-2 py-0.5' : 'mt-5 py-0.5 sm:mt-7'">
+                <ng-container *ngTemplateOutlet="messageActions; context: { message: message }"></ng-container>
+                @if (row.compact) {
+                  <div class="relative w-10 shrink-0">
+                    <time class="absolute right-0 top-0.5 whitespace-nowrap text-[11px] font-medium leading-5 tracking-tight text-zinc-500 opacity-0 transition group-hover:opacity-100">{{ formatCompactTime(message.time) }}</time>
+                  </div>
+                } @else {
+                  <button class="mt-0.5 grid size-10 shrink-0 place-items-center rounded-full text-xs font-bold text-zinc-950" [ngClass]="messageAuthorAvatarClass(message.authorId)" (click)="openProfile(message.authorId)" [attr.aria-label]="'Open profile for ' + messageAuthorName(message.authorId)">
+                    {{ messageAuthorInitials(message.authorId) }}
+                  </button>
+                }
+                <div class="min-w-0 flex-1 pr-10">
+                  @if (!row.compact) {
+                    <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1 leading-5">
+                      <button class="text-sm font-semibold leading-5 text-zinc-100 hover:underline" (click)="openProfile(message.authorId)">{{ messageAuthorName(message.authorId) }}</button>
+                      <time class="text-xs text-zinc-500">{{ formatDisplayTime(message.time) }}</time>
+                    </div>
+                  }
+                  @if (message.text === ':wumpus-wave:') {
+                    <div class="grid size-32 place-items-center rounded-2xl bg-indigo-500/10 text-7xl" [class.mt-2]="!row.compact" aria-label="Sticker message">🤖</div>
+                  } @else {
+                    <p class="max-w-full whitespace-pre-wrap text-sm leading-5 text-zinc-100" [class.mt-1]="!row.compact">{{ message.text }}</p>
+                  }
+                  <ng-container *ngTemplateOutlet="reactionPills; context: { message: message }"></ng-container>
+                </div>
+              </article>
+            } @empty {
+              <div class="rounded-lg border border-dashed border-white/10 px-4 py-8 text-center text-sm text-zinc-400">
+                No direct messages with {{ friend.name }} yet.
+              </div>
+            }
+          </div>
+        </div>
+      }
+    }
+  </div>
+</div>
+
+@if (mode() === 'server') {
+  <form class="shrink-0 bg-zinc-900 p-3" (submit)="$event.preventDefault()">
+    <label class="sr-only" for="message">Message #{{ channel().name }}</label>
+    <div class="flex w-full gap-3 rounded-lg border border-white/10 bg-zinc-800 px-3 pt-2.5 text-zinc-400 shadow-sm shadow-black/20" [class.border-red-500]="overCharLimit()" [class.pb-2]="nearCharLimit()" [class.pb-2.5]="!nearCharLimit()">
+      <div class="relative self-start mt-0.5 shrink-0">
+        <button type="button" class="grid size-9 place-items-center rounded text-zinc-400 transition hover:bg-white/10 hover:text-white" aria-label="Add attachment" (click)="toggleAttachMenu($event)">
+          <svg lucidePlus class="size-5" aria-hidden="true"></svg>
+        </button>
+        @if (attachMenuOpen()) {
+          <div class="absolute bottom-full left-0 z-20 mb-2 w-64 rounded-lg bg-zinc-800 p-1.5 shadow-2xl ring-1 ring-black/40" (click)="$event.stopPropagation()">
+            <button type="button" class="flex w-full items-center gap-2.5 rounded px-3 py-2 text-xs text-zinc-200 transition hover:bg-white/10">
+              <svg lucideUpload class="size-4 shrink-0 text-zinc-400" aria-hidden="true"></svg>
+              Upload a File
+            </button>
+            <button type="button" class="flex w-full items-center gap-2.5 rounded px-3 py-2 text-xs text-zinc-200 transition hover:bg-white/10">
+              <svg lucideFileText class="size-4 shrink-0 text-zinc-400" aria-hidden="true"></svg>
+              Upload your message as a file
+            </button>
+            <div class="my-1 border-t border-white/10"></div>
+            <button type="button" class="flex w-full items-center gap-2.5 rounded px-3 py-2 text-xs text-zinc-200 transition hover:bg-white/10">
+              <svg lucideMessageSquare class="size-4 shrink-0 text-zinc-400" aria-hidden="true"></svg>
+              Create Thread
+            </button>
+            <button type="button" class="flex w-full items-center gap-2.5 rounded px-3 py-2 text-xs text-zinc-200 transition hover:bg-white/10">
+              <svg lucideChartNoAxesColumn class="size-4 shrink-0 text-zinc-400" aria-hidden="true"></svg>
+              Create Poll
+            </button>
+            <button type="button" class="flex w-full items-center gap-2.5 rounded px-3 py-2 text-xs text-zinc-200 transition hover:bg-white/10">
+              <svg lucideLayoutGrid class="size-4 shrink-0 text-zinc-400" aria-hidden="true"></svg>
+              Use Apps
+            </button>
+          </div>
+        }
+      </div>
+      <div class="flex min-w-0 flex-1 flex-col">
+        <div class="flex items-start gap-3">
+          <textarea #messageInput id="message" rows="1" autocomplete="off" class="min-w-0 flex-1 resize-none overflow-hidden bg-transparent py-1.5 text-sm leading-5 text-zinc-100 outline-none placeholder:text-zinc-500" [placeholder]="'Message #' + channel().name" (input)="onMessageInput($event)" (keydown)="handleMessageKeydown($event, messageInput)"></textarea>
+          <div class="hidden shrink-0 items-center gap-1 sm:flex">
+            <button type="button" class="grid size-9 place-items-center rounded text-zinc-400 transition hover:bg-white/10 hover:text-white" aria-label="Send gift">
+              <svg lucideGift class="size-5" aria-hidden="true"></svg>
+            </button>
+            <button type="button" class="grid h-9 min-w-9 place-items-center rounded px-1.5 text-xs font-black text-zinc-400 transition hover:bg-white/10 hover:text-white" aria-label="Open GIF picker">GIF</button>
+            <button type="button" class="grid size-9 place-items-center rounded text-zinc-400 transition hover:bg-white/10 hover:text-white" aria-label="Open sticker picker">
+              <svg lucideSticker class="size-5" aria-hidden="true"></svg>
+            </button>
+            <button type="button" class="grid size-9 place-items-center rounded text-zinc-400 transition hover:bg-white/10 hover:text-white" aria-label="Open emoji picker">
+              <svg lucideSmile class="size-5" aria-hidden="true"></svg>
+            </button>
+            <button type="button" class="grid size-9 place-items-center rounded text-zinc-400 transition hover:bg-white/10 hover:text-white" aria-label="Open apps">
+              <svg lucideSparkles class="size-5" aria-hidden="true"></svg>
+            </button>
+          </div>
+        </div>
+        @if (nearCharLimit()) {
+          <div class="flex items-center justify-end gap-3 pt-1.5">
+            <span class="text-xs text-zinc-500">Upgrade for longer messages</span>
+            <div class="group/counter relative cursor-default">
+              <div class="pointer-events-none absolute bottom-full right-0 mb-1.5 whitespace-nowrap rounded bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-200 opacity-0 shadow-lg ring-1 ring-white/10 transition-opacity group-hover/counter:opacity-100">
+                {{ 2000 - inputCharCount() }} characters remaining
+              </div>
+              <span class="text-sm font-bold tabular-nums leading-none" [ngClass]="overCharLimit() ? 'text-red-400' : 'text-zinc-400'">{{ 2000 - inputCharCount() }}</span>
+            </div>
+          </div>
+        }
+      </div>
+    </div>
+  </form>
+} @else if (directUser(); as friend) {
+  <form class="shrink-0 bg-zinc-900 p-3" (submit)="$event.preventDefault()">
+    <label class="sr-only" for="direct-message">Message {{ friend.name }}</label>
+    <div class="flex w-full gap-3 rounded-lg border border-white/10 bg-zinc-800 px-3 pt-2.5 text-zinc-400 shadow-sm shadow-black/20" [class.border-red-500]="overCharLimit()" [class.pb-2]="nearCharLimit()" [class.pb-2.5]="!nearCharLimit()">
+      <div class="relative self-start mt-0.5 shrink-0">
+        <button type="button" class="grid size-9 place-items-center rounded text-zinc-400 transition hover:bg-white/10 hover:text-white" aria-label="Add attachment" (click)="toggleAttachMenu($event)">
+          <svg lucidePlus class="size-5" aria-hidden="true"></svg>
+        </button>
+        @if (attachMenuOpen()) {
+          <div class="absolute bottom-full left-0 z-20 mb-2 w-64 rounded-lg bg-zinc-800 p-1.5 shadow-2xl ring-1 ring-black/40" (click)="$event.stopPropagation()">
+            <button type="button" class="flex w-full items-center gap-2.5 rounded px-3 py-2 text-xs text-zinc-200 transition hover:bg-white/10">
+              <svg lucideUpload class="size-4 shrink-0 text-zinc-400" aria-hidden="true"></svg>
+              Upload a File
+            </button>
+            <button type="button" class="flex w-full items-center gap-2.5 rounded px-3 py-2 text-xs text-zinc-200 transition hover:bg-white/10">
+              <svg lucideFileText class="size-4 shrink-0 text-zinc-400" aria-hidden="true"></svg>
+              Upload your message as a file
+            </button>
+            <div class="my-1 border-t border-white/10"></div>
+            <button type="button" class="flex w-full items-center gap-2.5 rounded px-3 py-2 text-xs text-zinc-200 transition hover:bg-white/10">
+              <svg lucideMessageSquare class="size-4 shrink-0 text-zinc-400" aria-hidden="true"></svg>
+              Create Thread
+            </button>
+            <button type="button" class="flex w-full items-center gap-2.5 rounded px-3 py-2 text-xs text-zinc-200 transition hover:bg-white/10">
+              <svg lucideChartNoAxesColumn class="size-4 shrink-0 text-zinc-400" aria-hidden="true"></svg>
+              Create Poll
+            </button>
+            <button type="button" class="flex w-full items-center gap-2.5 rounded px-3 py-2 text-xs text-zinc-200 transition hover:bg-white/10">
+              <svg lucideLayoutGrid class="size-4 shrink-0 text-zinc-400" aria-hidden="true"></svg>
+              Use Apps
+            </button>
+          </div>
+        }
+      </div>
+      <div class="flex min-w-0 flex-1 flex-col">
+        <div class="flex items-start gap-3">
+          <textarea #directMessageInput id="direct-message" rows="1" autocomplete="off" class="min-w-0 flex-1 resize-none overflow-hidden bg-transparent py-1.5 text-sm leading-5 text-zinc-100 outline-none placeholder:text-zinc-500" [placeholder]="'Message @' + friend.name" (input)="onMessageInput($event)" (keydown)="handleMessageKeydown($event, directMessageInput)"></textarea>
+          <div class="hidden shrink-0 items-center gap-1 sm:flex">
+            <button type="button" class="grid size-9 place-items-center rounded text-zinc-400 transition hover:bg-white/10 hover:text-white" aria-label="Send gift">
+              <svg lucideGift class="size-5" aria-hidden="true"></svg>
+            </button>
+            <button type="button" class="grid h-9 min-w-9 place-items-center rounded px-1.5 text-xs font-black text-zinc-400 transition hover:bg-white/10 hover:text-white" aria-label="Open GIF picker">GIF</button>
+            <button type="button" class="grid size-9 place-items-center rounded text-zinc-400 transition hover:bg-white/10 hover:text-white" aria-label="Open sticker picker">
+              <svg lucideSticker class="size-5" aria-hidden="true"></svg>
+            </button>
+            <button type="button" class="grid size-9 place-items-center rounded text-zinc-400 transition hover:bg-white/10 hover:text-white" aria-label="Open emoji picker">
+              <svg lucideSmile class="size-5" aria-hidden="true"></svg>
+            </button>
+            <button type="button" class="grid size-9 place-items-center rounded text-zinc-400 transition hover:bg-white/10 hover:text-white" aria-label="Open apps">
+              <svg lucideSparkles class="size-5" aria-hidden="true"></svg>
+            </button>
+          </div>
+        </div>
+        @if (nearCharLimit()) {
+          <div class="flex items-center justify-end gap-3 pt-1.5">
+            <span class="text-xs text-zinc-500">Upgrade for longer messages</span>
+            <div class="group/counter relative cursor-default">
+              <div class="pointer-events-none absolute bottom-full right-0 mb-1.5 whitespace-nowrap rounded bg-zinc-900 px-2.5 py-1.5 text-xs text-zinc-200 opacity-0 shadow-lg ring-1 ring-white/10 transition-opacity group-hover/counter:opacity-100">
+                {{ 2000 - inputCharCount() }} characters remaining
+              </div>
+              <span class="text-sm font-bold tabular-nums leading-none" [ngClass]="overCharLimit() ? 'text-red-400' : 'text-zinc-400'">{{ 2000 - inputCharCount() }}</span>
+            </div>
+          </div>
+        }
+      </div>
+    </div>
+  </form>
+}
+
+@if (deleteConfirmMessage(); as pendingMessage) {
+  <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" (click)="cancelDelete()">
+    <div class="w-full max-w-md rounded-lg bg-zinc-800 shadow-2xl" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
+      <div class="flex items-center justify-between px-4 pt-4 pb-2">
+        <h2 id="delete-modal-title" class="text-xl font-bold text-white">Delete Message</h2>
+        <button class="grid size-8 place-items-center rounded text-zinc-400 transition hover:text-zinc-200" type="button" aria-label="Close" (click)="cancelDelete()">
+          <svg lucideX class="size-5" aria-hidden="true"></svg>
+        </button>
+      </div>
+
+      <div class="px-4 pb-4">
+        <p class="mb-4 text-sm text-zinc-300">Are you sure you want to delete this message?</p>
+
+        <div class="rounded border border-white/10 bg-zinc-900 p-4">
+          <div class="flex items-start gap-3">
+            <div class="mt-0.5 grid size-10 shrink-0 place-items-center rounded-full text-xs font-bold text-zinc-950" [ngClass]="messageAuthorAvatarClass(pendingMessage.authorId)">
+              {{ messageAuthorInitials(pendingMessage.authorId) }}
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-baseline gap-x-2">
+                <span class="text-sm font-semibold text-zinc-100">{{ messageAuthorName(pendingMessage.authorId) }}</span>
+                <time class="text-xs text-zinc-500">{{ formatDisplayTime(pendingMessage.time) }}</time>
+              </div>
+              <p class="mt-1 line-clamp-3 text-sm leading-5 text-zinc-300">{{ pendingMessage.text }}</p>
+            </div>
+          </div>
+        </div>
+
+        <p class="mt-4 text-sm text-zinc-400">
+          <span class="font-bold text-emerald-400">PROTIP:</span>
+          You can hold down shift when clicking <strong class="text-zinc-300">delete message</strong> to bypass this confirmation entirely.
+        </p>
+      </div>
+
+      <div class="flex justify-end gap-3 rounded-b-lg bg-zinc-900/60 px-4 py-4">
+        <button class="h-10 rounded px-5 text-sm font-medium text-white transition hover:underline" type="button" (click)="cancelDelete()">Cancel</button>
+        <button class="h-10 rounded bg-red-500 px-5 text-sm font-semibold text-white transition hover:bg-red-600" type="button" (click)="confirmDelete()">Delete</button>
+      </div>
+    </div>
+  </div>
+}
+
+<ng-template #messageActions let-message="message">
+  <div class="absolute right-2 top-0 z-20 hidden -translate-y-1/2 items-center overflow-hidden rounded-md border border-white/10 bg-zinc-800 text-zinc-300 opacity-0 shadow-lg shadow-black/20 transition group-hover:flex group-hover:opacity-100 group-focus-within:flex group-focus-within:opacity-100">
+    <button class="grid h-8 min-w-8 cursor-pointer place-items-center px-1 text-base transition hover:bg-white/10" type="button" title="React with 100" aria-label="React with 100" (click)="reactToMessage(message.id, '💯')">💯</button>
+    <button class="grid h-8 min-w-8 cursor-pointer place-items-center px-1 text-base transition hover:bg-white/10" type="button" title="React with thumbs up" aria-label="React with thumbs up" (click)="reactToMessage(message.id, '👍')">👍</button>
+    <button class="grid h-8 min-w-8 cursor-pointer place-items-center px-1 text-base transition hover:bg-white/10" type="button" title="React with thumbs down" aria-label="React with thumbs down" (click)="reactToMessage(message.id, '👎')">👎</button>
+    <button class="grid size-8 cursor-pointer place-items-center transition hover:bg-white/10 hover:text-white" type="button" title="Add reaction" aria-label="Add reaction">
+      <svg lucideSmile class="size-4" aria-hidden="true"></svg>
+    </button>
+    <button class="grid size-8 cursor-pointer place-items-center transition hover:bg-white/10 hover:text-white" type="button" title="Edit" aria-label="Edit message">
+      <svg lucidePencil class="size-4" aria-hidden="true"></svg>
+    </button>
+    <button class="grid size-8 cursor-pointer place-items-center transition hover:bg-white/10 hover:text-white" type="button" title="Reply" aria-label="Reply">
+      <svg lucideReply class="size-4" aria-hidden="true"></svg>
+    </button>
+    <button class="grid size-8 cursor-pointer place-items-center transition hover:bg-white/10 hover:text-white" type="button" title="More" aria-label="More message actions" (click)="toggleMessageMenu($event, message.id)">
+      <svg lucideMoreHorizontal class="size-4" aria-hidden="true"></svg>
+    </button>
+  </div>
+
+  @if (openMessageMenuId() === message.id) {
+    <div
+      class="fixed z-50 w-56 rounded-lg border border-white/10 bg-zinc-800 p-2 text-sm font-bold text-zinc-100 shadow-xl shadow-black/30"
+      [style.top.px]="messageMenuPosition().top"
+      [style.right.px]="messageMenuPosition().right"
+      [attr.data-message-menu-id]="message.id"
+      (click)="$event.stopPropagation()"
+      role="menu"
+      aria-label="Message actions"
+    >
+      <div class="mb-2 grid grid-cols-4 gap-1">
+        <button class="grid h-11 cursor-pointer place-items-center rounded-md bg-zinc-700/60 text-lg transition hover:bg-zinc-700" type="button" aria-label="React with 100" (click)="reactToMessageFromMenu(message.id, '💯')">💯</button>
+        <button class="grid h-11 cursor-pointer place-items-center rounded-md bg-zinc-700/60 text-lg transition hover:bg-zinc-700" type="button" aria-label="React with thumbs up" (click)="reactToMessageFromMenu(message.id, '👍')">👍</button>
+        <button class="grid h-11 cursor-pointer place-items-center rounded-md bg-zinc-700/60 text-lg transition hover:bg-zinc-700" type="button" aria-label="React with thumbs down" (click)="reactToMessageFromMenu(message.id, '👎')">👎</button>
+        <button class="grid h-11 cursor-pointer place-items-center rounded-md bg-zinc-700/60 text-lg transition hover:bg-zinc-700" type="button" aria-label="React with point up" (click)="reactToMessageFromMenu(message.id, '☝️')">☝️</button>
+      </div>
+
+      <button class="flex h-9 w-full cursor-pointer items-center rounded px-2 text-left transition hover:bg-indigo-500 hover:text-white" type="button" role="menuitem" (click)="closeMessageMenu()">
+        <span class="min-w-0 flex-1">Add Reaction</span>
+        <svg lucideChevronRight class="size-4 text-zinc-400" aria-hidden="true"></svg>
+      </button>
+
+      <div class="my-2 h-px bg-white/10"></div>
+
+      <button class="flex h-9 w-full cursor-pointer items-center rounded px-2 text-left transition hover:bg-indigo-500 hover:text-white" type="button" role="menuitem" (click)="closeMessageMenu()">
+        <span class="min-w-0 flex-1">Edit Message</span>
+        <svg lucidePencil class="size-4 text-zinc-400" aria-hidden="true"></svg>
+      </button>
+      <button class="flex h-9 w-full cursor-pointer items-center rounded px-2 text-left transition hover:bg-indigo-500 hover:text-white" type="button" role="menuitem" (click)="closeMessageMenu()">
+        <span class="min-w-0 flex-1">Reply</span>
+        <svg lucideReply class="size-4 text-zinc-400" aria-hidden="true"></svg>
+      </button>
+      <button class="flex h-9 w-full cursor-pointer items-center rounded px-2 text-left transition hover:bg-indigo-500 hover:text-white" type="button" role="menuitem" (click)="closeMessageMenu()">
+        <span class="min-w-0 flex-1">Forward</span>
+        <svg lucideForward class="size-4 text-zinc-400" aria-hidden="true"></svg>
+      </button>
+      <button class="flex h-9 w-full cursor-pointer items-center rounded px-2 text-left transition hover:bg-indigo-500 hover:text-white" type="button" role="menuitem" (click)="closeMessageMenu()">
+        <span class="min-w-0 flex-1">Create Thread</span>
+        <svg lucideMessageCircleMore class="size-4 text-zinc-400" aria-hidden="true"></svg>
+      </button>
+
+      <div class="my-2 h-px bg-white/10"></div>
+
+      <button class="flex h-9 w-full cursor-pointer items-center rounded px-2 text-left transition hover:bg-indigo-500 hover:text-white" type="button" role="menuitem" (click)="copyMessageText(message.text)">
+        <span class="min-w-0 flex-1">Copy Text</span>
+        <svg lucideCopy class="size-4 text-zinc-400" aria-hidden="true"></svg>
+      </button>
+      <button class="flex h-9 w-full cursor-pointer items-center rounded px-2 text-left transition hover:bg-indigo-500 hover:text-white" type="button" role="menuitem" (click)="closeMessageMenu()">
+        <span class="min-w-0 flex-1">Pin Message</span>
+        <svg lucidePin class="size-4 text-zinc-400" aria-hidden="true"></svg>
+      </button>
+      <button class="flex h-9 w-full cursor-pointer items-center rounded px-2 text-left transition hover:bg-indigo-500 hover:text-white" type="button" role="menuitem" (click)="closeMessageMenu()">
+        <span class="min-w-0 flex-1">Apps</span>
+        <svg lucideChevronRight class="size-4 text-zinc-400" aria-hidden="true"></svg>
+      </button>
+      <button class="flex h-9 w-full cursor-pointer items-center rounded px-2 text-left transition hover:bg-indigo-500 hover:text-white" type="button" role="menuitem" (click)="closeMessageMenu()">
+        <span class="min-w-0 flex-1">Mark Unread</span>
+        <svg lucideBell class="size-4 text-zinc-400" aria-hidden="true"></svg>
+      </button>
+      <button class="flex h-9 w-full cursor-pointer items-center rounded px-2 text-left transition hover:bg-indigo-500 hover:text-white" type="button" role="menuitem" (click)="closeMessageMenu()">
+        <span class="min-w-0 flex-1">Copy Message Link</span>
+        <svg lucideLink2 class="size-4 text-zinc-400" aria-hidden="true"></svg>
+      </button>
+      <button class="flex h-9 w-full cursor-pointer items-center rounded px-2 text-left transition hover:bg-indigo-500 hover:text-white" type="button" role="menuitem" (click)="closeMessageMenu()">
+        <span class="min-w-0 flex-1">Speak Message</span>
+        <svg lucideVolume2 class="size-4 text-zinc-400" aria-hidden="true"></svg>
+      </button>
+
+      <div class="my-2 h-px bg-white/10"></div>
+
+      <button class="flex h-9 w-full cursor-pointer items-center rounded px-2 text-left text-red-400 transition hover:bg-red-500 hover:text-white" type="button" role="menuitem" (click)="deleteMessage($event, message.id)">
+        <span class="min-w-0 flex-1">Delete Message</span>
+        <svg lucideTrash2 class="size-4" aria-hidden="true"></svg>
+      </button>
+    </div>
+  }
+</ng-template>
+
+<ng-template #reactionPills let-message="message">
+  @if (message.reactions?.length) {
+    <div class="mt-2 flex flex-wrap gap-1.5">
+      @for (reaction of message.reactions ?? []; track reaction.emoji) {
+        <button
+          class="flex h-7 cursor-pointer items-center gap-1 rounded-md border px-2 text-sm font-bold transition"
+          [ngClass]="hasReacted(reaction) ? 'border-indigo-400 bg-indigo-500/25 text-indigo-100 hover:bg-indigo-500/35' : 'border-white/10 bg-zinc-800 text-zinc-300 hover:bg-zinc-700 hover:text-white'"
+          type="button"
+          (click)="reactToMessage(message.id, reaction.emoji)"
+          [attr.aria-label]="'React with ' + reaction.emoji"
+        >
+          <span>{{ reaction.emoji }}</span>
+          <span class="text-xs">{{ reaction.userIds.length }}</span>
+        </button>
+      }
+    </div>
+  }
+</ng-template>

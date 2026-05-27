@@ -1,0 +1,262 @@
+import { Injectable, inject, signal } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { AuthUser } from '../models/auth.model';
+import { DirectConversationMessages, DirectMessage } from '../models/message.model';
+import { DirectMessageRepository } from '../repositories/direct-message.repository';
+import { apiBaseUrl } from './api-url';
+
+@Injectable({
+  providedIn: 'root',
+})
+export class DirectMessageService {
+  // Direct messages are separate from server/channel messages.
+  private readonly repository = inject(DirectMessageRepository);
+  private readonly http = inject(HttpClient);
+  private readonly messageState = signal<DirectMessage[]>(this.repository.loadMessages());
+  private readonly conversationIdByUserId = signal<Record<string, number>>({});
+  private nextMessageId = this.nextId(this.messageState());
+  private nextTemporaryConversationId = -1;
+  private readonly apiBaseUrl = apiBaseUrl();
+  private readonly pageSize = 30;
+  private readonly fullyLoadedUserIds = new Set<string>();
+  private readonly loadingOlderUserIds = new Set<string>();
+
+  readonly messages = this.messageState.asReadonly();
+
+  messagesForUser(otherUserId: string | null) {
+    // No selected user means there is no DM thread to show.
+    if (!otherUserId) {
+      return [];
+    }
+
+    const conversationId = this.conversationIdForUser(otherUserId);
+
+    if (!conversationId) {
+      return [];
+    }
+
+    return this.messages().filter((message) => message.conversationId === conversationId);
+  }
+
+  messageCountForUser(otherUserId: string) {
+    return this.messagesForUser(otherUserId).length;
+  }
+
+  addMessage(otherUserId: string | null, text: string, author: AuthUser) {
+    // Ignore blank messages, just like a real chat input should.
+    const trimmedText = text.trim();
+
+    if (!otherUserId || !trimmedText) {
+      return false;
+    }
+
+    const conversationId = this.conversationIdForUser(otherUserId) ?? this.temporaryConversationIdForUser(otherUserId);
+    const message: DirectMessage = {
+      id: this.nextMessageId,
+      conversationId,
+      authorId: author.id,
+      time: this.formatMessageTime(new Date()),
+      text: trimmedText,
+      mine: true,
+    };
+
+    this.nextMessageId += 1;
+    this.saveMessageState([...this.messageState(), message]);
+    this.http
+      .post<DirectMessage>(
+        `${this.apiBaseUrl}/api/direct-conversations/with/${otherUserId}/messages`,
+        { text: trimmedText },
+        { withCredentials: true },
+      )
+      .subscribe({
+        next: (savedMessage) => {
+          this.saveConversationIdForUser(otherUserId, savedMessage.conversationId);
+          this.replaceTemporaryMessage(message.id, savedMessage);
+        },
+        error: () => undefined,
+      });
+    return true;
+  }
+
+  deleteMessage(messageId: number) {
+    this.saveMessageState(this.messageState().filter((message) => message.id !== messageId));
+    this.http
+      .delete(`${this.apiBaseUrl}/api/direct-messages/${messageId}`, { withCredentials: true })
+      .subscribe({ error: () => undefined });
+  }
+
+  toggleReaction(messageId: number, emoji: string, _userId: string) {
+    this.http
+      .post<DirectMessage>(
+        `${this.apiBaseUrl}/api/direct-messages/${messageId}/reactions/toggle`,
+        { emoji },
+        { withCredentials: true },
+      )
+      .subscribe({
+        next: (message) => {
+          this.upsertMessage(message);
+        },
+        error: () => undefined,
+      });
+  }
+
+  loadMessagesFromApi(otherUserId: string, afterLoad?: () => void) {
+    // A refreshed app may have a larger local cache, so show only the latest page while the API loads.
+    const cachedMessages = this.latestCachedMessages(otherUserId);
+
+    if (cachedMessages.length > 0) {
+      this.replaceConversationMessages(cachedMessages[0].conversationId, cachedMessages, false);
+    }
+
+    this.http.get<DirectConversationMessages>(`${this.apiBaseUrl}/api/direct-conversations/with/${otherUserId}/messages?take=${this.pageSize}`, { withCredentials: true }).subscribe({
+      next: (response) => {
+        this.saveConversationIdForUser(otherUserId, response.conversationId);
+        this.replaceConversationMessages(response.conversationId, response.messages);
+        this.nextMessageId = this.nextId(this.messageState());
+        this.updateFullyLoadedState(otherUserId, response.messages.length);
+        afterLoad?.();
+      },
+      error: () => afterLoad?.(),
+    });
+  }
+
+  loadOlderMessagesFromApi(otherUserId: string, afterLoad?: (loadedCount: number) => void) {
+    if (this.fullyLoadedUserIds.has(otherUserId) || this.loadingOlderUserIds.has(otherUserId)) {
+      return false;
+    }
+
+    const currentMessages = this.messagesForUser(otherUserId);
+    const beforeId = Math.min(...currentMessages.map((message) => message.id));
+
+    if (!Number.isFinite(beforeId)) {
+      return false;
+    }
+
+    this.loadingOlderUserIds.add(otherUserId);
+    const url = `${this.apiBaseUrl}/api/direct-conversations/with/${otherUserId}/messages?beforeId=${beforeId}&take=${this.pageSize}`;
+
+    this.http.get<DirectConversationMessages>(url, { withCredentials: true }).subscribe({
+      next: (response) => {
+        this.saveConversationIdForUser(otherUserId, response.conversationId);
+        this.mergeMessages(response.messages);
+        this.updateFullyLoadedState(otherUserId, response.messages.length);
+        afterLoad?.(response.messages.length);
+      },
+      error: () => afterLoad?.(0),
+      complete: () => {
+        this.loadingOlderUserIds.delete(otherUserId);
+      },
+    });
+    return true;
+  }
+
+  private nextId(messages: DirectMessage[]) {
+    return Math.max(0, ...messages.map((message) => message.id)) + 1;
+  }
+
+  private formatMessageTime(date: Date) {
+    const month = date.getMonth() + 1;
+    const day = date.getDate();
+    const year = String(date.getFullYear()).slice(-2);
+    const time = date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    return `${month}/${day}/${year} at ${time}`;
+  }
+
+  private replaceTemporaryMessage(temporaryMessageId: number, savedMessage: DirectMessage) {
+    this.saveMessageState(
+      this.messageState().map((message) => {
+        return message.id === temporaryMessageId ? savedMessage : message;
+      }),
+    );
+    this.nextMessageId = this.nextId(this.messageState());
+  }
+
+  private upsertMessage(updatedMessage: DirectMessage) {
+    const messages = this.messageState();
+    const messageExists = messages.some((message) => message.id === updatedMessage.id);
+    const nextMessages = messageExists
+      ? messages.map((message) => message.id === updatedMessage.id ? updatedMessage : message)
+      : [...messages, updatedMessage];
+
+    this.saveMessageState(nextMessages);
+  }
+
+  private mergeMessages(incomingMessages: DirectMessage[]) {
+    if (incomingMessages.length === 0) {
+      return;
+    }
+
+    const messageById = new Map(this.messageState().map((message) => [message.id, message]));
+
+    for (const message of incomingMessages) {
+      messageById.set(message.id, message);
+    }
+
+    this.saveMessageState([...messageById.values()].sort((left, right) => left.id - right.id));
+  }
+
+  private latestCachedMessages(otherUserId: string) {
+    return this.messagesForUser(otherUserId).slice(-this.pageSize);
+  }
+
+  private replaceConversationMessages(conversationId: number, messages: DirectMessage[], shouldSave = true) {
+    const otherMessages = this.messageState().filter((message) => message.conversationId !== conversationId);
+
+    const nextMessages = [...otherMessages, ...messages];
+    this.messageState.set(nextMessages);
+
+    if (shouldSave) {
+      this.repository.saveMessages(nextMessages);
+    }
+  }
+
+  private saveMessageState(messages: DirectMessage[]) {
+    this.messageState.set(messages);
+    this.repository.saveMessages(messages);
+  }
+
+  private updateFullyLoadedState(otherUserId: string, loadedCount: number) {
+    if (loadedCount < this.pageSize) {
+      this.fullyLoadedUserIds.add(otherUserId);
+      return;
+    }
+
+    this.fullyLoadedUserIds.delete(otherUserId);
+  }
+
+  private conversationIdForUser(otherUserId: string) {
+    return this.conversationIdByUserId()[otherUserId];
+  }
+
+  private temporaryConversationIdForUser(otherUserId: string) {
+    const existingConversationId = this.conversationIdForUser(otherUserId);
+
+    if (existingConversationId) {
+      return existingConversationId;
+    }
+
+    const temporaryConversationId = this.nextTemporaryConversationId;
+    this.nextTemporaryConversationId -= 1;
+    this.saveConversationIdForUser(otherUserId, temporaryConversationId);
+    return temporaryConversationId;
+  }
+
+  private saveConversationIdForUser(otherUserId: string, conversationId: number) {
+    const previousConversationId = this.conversationIdForUser(otherUserId);
+
+    this.conversationIdByUserId.update((conversationIds) => ({
+      ...conversationIds,
+      [otherUserId]: conversationId,
+    }));
+
+    if (previousConversationId && previousConversationId !== conversationId) {
+      this.saveMessageState(
+        this.messageState().map((message) => {
+          return message.conversationId === previousConversationId
+            ? { ...message, conversationId }
+            : message;
+        }),
+      );
+    }
+  }
+}

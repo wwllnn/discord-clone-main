@@ -1,0 +1,92 @@
+<main class="relative min-h-dvh overflow-hidden bg-[#1d0d61] text-white antialiased">
+  <div class="absolute inset-0 bg-[radial-gradient(circle_at_12%_35%,rgba(255,255,255,0.22)_0_2px,transparent_3px),radial-gradient(circle_at_68%_6%,rgba(255,255,255,0.35)_0_2px,transparent_3px),radial-gradient(circle_at_88%_38%,rgba(255,255,255,0.25)_0_3px,transparent_4px),linear-gradient(135deg,#210852_0%,#20106f_45%,#1f7fe8_100%)]"></div>
+  <div class="absolute left-[7%] top-[27%] size-28 rounded-full bg-violet-300/30 blur-sm ring-8 ring-white/10"></div>
+  <div class="absolute bottom-[4%] right-[36%] size-14 rounded-full bg-fuchsia-400/20 blur-sm"></div>
+  <div class="absolute inset-0 opacity-70 [background-image:radial-gradient(circle_at_18%_78%,#8b5cf6_0_3px,transparent_4px),radial-gradient(circle_at_38%_82%,#c084fc_0_2px,transparent_3px),radial-gradient(circle_at_77%_53%,#a78bfa_0_3px,transparent_4px),radial-gradient(circle_at_96%_66%,#bfdbfe_0_2px,transparent_3px)]"></div>
+
+  <a class="relative z-10 ml-8 mt-8 inline-flex items-center gap-3 text-2xl font-black tracking-tight sm:ml-10" routerLink="/login" aria-label="Discord login">
+    <svg lucideGamepad2 class="size-8 fill-white stroke-white" aria-hidden="true"></svg>
+    <span>Discord</span>
+  </a>
+
+  <section class="relative z-10 flex min-h-[calc(100dvh-84px)] items-center justify-center px-4 pb-10">
+    <form class="w-full max-w-[480px] rounded-md bg-zinc-700/95 p-8 shadow-2xl shadow-black/40" (submit)="register(emailInput, displayNameInput, usernameInput, passwordInput); $event.preventDefault()">
+      <h1 class="mb-6 text-center text-2xl font-black">Create an account</h1>
+
+      <label class="block">
+        <span class="text-sm font-black text-zinc-100">Email <span class="text-rose-300">*</span></span>
+        <input #emailInput class="mt-2 h-10 w-full rounded-md border border-indigo-400 bg-zinc-700 px-3 text-sm text-white outline-none transition focus:border-indigo-300" type="email" autocomplete="email" autofocus />
+      </label>
+
+      <label class="mt-5 block">
+        <span class="text-sm font-black text-zinc-100">Display Name</span>
+        <input #displayNameInput class="mt-2 h-10 w-full rounded-md border border-zinc-500 bg-zinc-700 px-3 text-sm text-white outline-none transition focus:border-indigo-400" autocomplete="name" />
+      </label>
+
+      <label class="mt-5 block">
+        <span class="text-sm font-black text-zinc-100">Username <span class="text-rose-300">*</span></span>
+        <input #usernameInput class="mt-2 h-10 w-full rounded-md border border-zinc-500 bg-zinc-700 px-3 text-sm text-white outline-none transition focus:border-indigo-400" autocomplete="username" />
+      </label>
+
+      <label class="mt-5 block">
+        <span class="text-sm font-black text-zinc-100">Password <span class="text-rose-300">*</span></span>
+        <input #passwordInput class="mt-2 h-10 w-full rounded-md border border-zinc-500 bg-zinc-700 px-3 text-sm text-white outline-none transition focus:border-indigo-400" type="password" autocomplete="new-password" />
+      </label>
+
+      <fieldset class="mt-5">
+        <legend class="text-sm font-black text-zinc-100">Date of Birth <span class="text-rose-300">*</span></legend>
+        <div class="mt-2 grid grid-cols-3 gap-3">
+          <label class="relative block">
+            <span class="sr-only">Month</span>
+            <select class="h-10 w-full appearance-none rounded-md border border-zinc-500 bg-zinc-700 px-3 pr-9 text-sm text-zinc-300 outline-none transition focus:border-indigo-400" #monthSelect (change)="updateMonth(monthSelect.value)">
+              @for (month of months; track month) {
+                <option>{{ month }}</option>
+              }
+            </select>
+            <svg lucideChevronDown class="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-zinc-200" aria-hidden="true"></svg>
+          </label>
+
+          <label class="relative block">
+            <span class="sr-only">Day</span>
+            <select class="h-10 w-full appearance-none rounded-md border border-zinc-500 bg-zinc-700 px-3 pr-9 text-sm text-zinc-300 outline-none transition focus:border-indigo-400" #daySelect (change)="updateDay(daySelect.value)">
+              @for (day of days; track day) {
+                <option>{{ day }}</option>
+              }
+            </select>
+            <svg lucideChevronDown class="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-zinc-200" aria-hidden="true"></svg>
+          </label>
+
+          <label class="relative block">
+            <span class="sr-only">Year</span>
+            <select class="h-10 w-full appearance-none rounded-md border border-zinc-500 bg-zinc-700 px-3 pr-9 text-sm text-zinc-300 outline-none transition focus:border-indigo-400" #yearSelect (change)="updateYear(yearSelect.value)">
+              @for (year of years; track year) {
+                <option>{{ year }}</option>
+              }
+            </select>
+            <svg lucideChevronDown class="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-zinc-200" aria-hidden="true"></svg>
+          </label>
+        </div>
+      </fieldset>
+
+      <p class="mt-6 text-xs leading-5 text-zinc-300">
+        By clicking “Create Account,” you agree to Discord's
+        <button class="cursor-pointer text-sky-400 hover:underline" type="button">Terms of Service</button>
+        and have read the
+        <button class="cursor-pointer text-sky-400 hover:underline" type="button">Privacy Policy</button>
+      </p>
+
+      @if (authError()) {
+        <p class="mt-3 rounded bg-rose-950/40 px-3 py-2 text-sm font-semibold text-rose-200">{{ authError() }}</p>
+      }
+
+      <button class="mt-5 h-10 w-full cursor-pointer rounded-md bg-indigo-500 text-sm font-black text-white transition hover:bg-indigo-600 disabled:cursor-not-allowed disabled:opacity-60" type="submit" [disabled]="!birthDateComplete() || isLoading()">
+        {{ isLoading() ? 'Creating Account...' : 'Create Account' }}
+      </button>
+
+      <p class="mt-5 text-sm font-medium text-zinc-300">
+        Already have an account?
+        <a class="text-indigo-300 hover:underline" routerLink="/login">Log in</a>
+      </p>
+    </form>
+  </section>
+</main>

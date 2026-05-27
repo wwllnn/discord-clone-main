@@ -1,0 +1,1059 @@
+@if (authRouteVisible()) {
+  <router-outlet></router-outlet>
+} @else if (!sessionChecked()) {
+  <main class="grid h-dvh place-items-center bg-zinc-950 text-sm font-semibold text-zinc-400">
+    Loading...
+  </main>
+} @else {
+<main class="h-dvh overflow-hidden bg-zinc-900 text-zinc-100 antialiased">
+  <!-- @if renders this app shell only when a user is logged in. -->
+  @if (currentUser(); as user) {
+  <!-- Main desktop grid: top app header, left navigation, chat area, optional member list. -->
+  <div class="grid h-full grid-rows-[28px_minmax(0,1fr)] grid-cols-[56px_minmax(0,1fr)] sm:grid-cols-[70px_minmax(0,1fr)] md:grid-cols-[370px_minmax(0,1fr)]" [ngClass]="mainView() === 'dm' ? 'xl:grid-cols-[370px_minmax(0,1fr)_336px]' : memberListVisible() ? 'xl:grid-cols-[370px_minmax(0,1fr)_240px]' : 'xl:grid-cols-[370px_minmax(0,1fr)]'">
+    <!-- Thin top header that spans the whole app. -->
+    <header class="relative col-span-full row-start-1 flex h-7 items-center justify-center border-b border-zinc-800 bg-zinc-950">
+      <div class="flex min-w-0 items-center gap-2 text-xs font-bold text-zinc-100">
+        <span class="grid size-4 place-items-center overflow-hidden rounded bg-zinc-800 text-[8px] font-black text-zinc-300">
+          @if (mainView() === 'friends') {
+            <svg lucideUsers class="size-3" aria-hidden="true"></svg>
+          } @else if (mainView() === 'dm') {
+            <svg lucideMessageSquareText class="size-3" aria-hidden="true"></svg>
+          } @else if (selectedServer().iconDataUrl) {
+            <img class="size-full object-cover" [src]="selectedServer().iconDataUrl" [alt]="selectedServer().name + ' icon'" />
+          } @else {
+            {{ serverInitials(selectedServer().name) }}
+          }
+        </span>
+        <span class="max-w-64 truncate">{{ mainView() === 'friends' ? 'Friends' : mainView() === 'dm' ? 'Direct Messages' : selectedServer().name }}</span>
+      </div>
+
+      <div class="absolute right-2 top-0 flex h-full items-center gap-1">
+        <button class="relative grid size-7 cursor-pointer place-items-center rounded text-zinc-400 transition hover:bg-white/5 hover:text-white" (mouseenter)="showToolbarTooltip($event, 'Inbox')" (focus)="showToolbarTooltip($event, 'Inbox')" (mouseleave)="hideToolbarTooltip()" (blur)="hideToolbarTooltip()" title="Inbox" aria-label="Inbox">
+          <svg lucideInbox class="size-4" aria-hidden="true"></svg>
+          <span class="absolute right-1 top-1 size-1.5 rounded-full bg-rose-500"></span>
+        </button>
+        <button class="grid size-7 cursor-pointer place-items-center rounded text-emerald-400 transition hover:bg-white/5 hover:text-emerald-300" (mouseenter)="showToolbarTooltip($event, 'Help')" (focus)="showToolbarTooltip($event, 'Help')" (mouseleave)="hideToolbarTooltip()" (blur)="hideToolbarTooltip()" title="Help" aria-label="Help">
+          <svg lucideCircleQuestionMark class="size-4" aria-hidden="true"></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Left area contains the server rail, channel sidebar, and bottom user bar. -->
+    <div class="relative col-start-1 row-start-2 flex min-h-0 bg-zinc-950 md:grid md:grid-cols-[70px_300px]" [ngClass]="voiceConnected() ? 'md:grid-rows-[minmax(0,1fr)_158px]' : 'md:grid-rows-[minmax(0,1fr)_80px]'">
+    <!-- Inputs use [] to pass data down; outputs use () to listen for events up. -->
+    <app-server-rail
+      [servers]="servers()"
+      [mainView]="mainView()"
+      [selectedServerId]="selectedServerId()"
+      [createServerModalVisible]="createServerModalVisible()"
+      [downloadModalVisible]="downloadModalVisible()"
+      (friendsOpened)="openFriends()"
+      (serverSelected)="selectServer($event)"
+      (serversReordered)="reorderServers($event.draggedServerId, $event.targetServerId)"
+      (createServerOpened)="openCreateServerModal()"
+      (downloadOpened)="openDownloadModal()"
+      (tooltipShown)="showRailTooltip($event.event, $event.label)"
+      (tooltipHidden)="hideRailTooltip()"
+    ></app-server-rail>
+
+    <!-- Tooltip location is calculated in TypeScript and applied as inline pixels. -->
+    @if (railTooltip(); as tooltip) {
+      <div class="pointer-events-none fixed left-[58px] z-[60] -translate-y-1/2 rounded-md bg-zinc-800 px-3 py-2 text-sm font-bold text-white shadow-xl shadow-black/60 ring-1 ring-white/5 sm:left-[68px]" [style.top.px]="tooltip.top" role="tooltip">
+        <span class="absolute -left-1 top-1/2 size-2 -translate-y-1/2 rotate-45 bg-zinc-800"></span>
+        {{ tooltip.label }}
+      </div>
+    }
+
+    <!-- Channel/sidebar area switches between server navigation and DM navigation. -->
+    <aside class="hidden min-h-0 border-r border-zinc-800 bg-zinc-950 md:col-start-2 md:row-start-1 md:flex md:flex-col">
+      <header class="relative flex h-12 items-center justify-between border-b border-zinc-800 px-4 shadow-sm">
+        @if (mainView() === 'server') {
+          @if (serverMenuVisible()) {
+            <button class="fixed inset-0 z-40 cursor-default" type="button" (click)="closeServerMenu()" aria-label="Close server menu"></button>
+          }
+          <button class="flex min-w-0 cursor-pointer items-center gap-1.5 rounded px-1 py-1 text-left text-sm font-bold text-white transition hover:bg-white/5" type="button" (click)="toggleServerMenu()" [attr.aria-expanded]="serverMenuVisible()" aria-haspopup="menu">
+            <span class="truncate">{{ selectedServer().name }}</span>
+            <svg lucideChevronDown class="size-4 shrink-0 transition-transform" [ngClass]="serverMenuVisible() ? 'rotate-180' : ''" aria-hidden="true"></svg>
+          </button>
+          <button class="grid size-8 shrink-0 cursor-pointer place-items-center rounded text-zinc-400 transition hover:bg-white/5 hover:text-white" type="button" (click)="openInviteModal()" aria-label="Invite people to server">
+            <span class="relative grid size-5 place-items-center">
+              <svg lucideUsers class="size-4" aria-hidden="true"></svg>
+              <span class="absolute -bottom-0.5 -right-0.5 grid size-3 place-items-center rounded-full bg-zinc-950 text-white ring-1 ring-zinc-950">
+                <svg lucidePlus class="size-2.5" aria-hidden="true"></svg>
+              </span>
+            </span>
+          </button>
+          @if (serverMenuVisible()) {
+            <section class="absolute left-3 right-3 top-[58px] z-50 rounded-md border border-white/10 bg-zinc-800 p-2 text-sm font-bold text-zinc-100 shadow-2xl shadow-black/50" role="menu" aria-label="Server menu" (click)="$event.stopPropagation()">
+              <button class="flex h-9 w-full cursor-pointer items-center gap-3 rounded px-2 text-left transition hover:bg-indigo-500 hover:text-white" type="button" role="menuitem">
+                <span class="min-w-0 flex-1 truncate">Server Boost</span>
+                <svg lucideShield class="size-4 shrink-0 text-zinc-400" aria-hidden="true"></svg>
+              </button>
+              <div class="my-2 h-px bg-white/10"></div>
+              <button class="flex h-9 w-full cursor-pointer items-center gap-3 rounded px-2 text-left transition hover:bg-indigo-500 hover:text-white" type="button" role="menuitem" (click)="openInviteModal()">
+                <span class="min-w-0 flex-1 truncate">Invite to Server</span>
+                <span class="relative grid size-5 shrink-0 place-items-center text-zinc-400">
+                  <svg lucideUsers class="size-4" aria-hidden="true"></svg>
+                  <svg lucidePlus class="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full bg-zinc-800 text-zinc-300" aria-hidden="true"></svg>
+                </span>
+              </button>
+              <button class="flex h-9 w-full cursor-pointer items-center gap-3 rounded px-2 text-left transition hover:bg-indigo-500 hover:text-white" type="button" role="menuitem">
+                <span class="min-w-0 flex-1 truncate">Server Settings</span>
+                <svg lucideSettings class="size-4 shrink-0 text-zinc-400" aria-hidden="true"></svg>
+              </button>
+              <button class="flex h-9 w-full cursor-pointer items-center gap-3 rounded px-2 text-left transition hover:bg-indigo-500 hover:text-white" type="button" role="menuitem">
+                <span class="min-w-0 flex-1 truncate">Create Channel</span>
+                <svg lucidePlus class="size-4 shrink-0 rounded-full bg-zinc-400 text-zinc-800" aria-hidden="true"></svg>
+              </button>
+              <button class="flex h-9 w-full cursor-pointer items-center gap-3 rounded px-2 text-left transition hover:bg-indigo-500 hover:text-white" type="button" role="menuitem">
+                <span class="min-w-0 flex-1 truncate">Create Category</span>
+                <span class="grid size-4 shrink-0 place-items-center rounded-sm bg-zinc-400 text-zinc-800">
+                  <svg lucidePlus class="size-3" aria-hidden="true"></svg>
+                </span>
+              </button>
+              <button class="flex h-9 w-full cursor-pointer items-center gap-3 rounded px-2 text-left transition hover:bg-indigo-500 hover:text-white" type="button" role="menuitem">
+                <span class="min-w-0 flex-1 truncate">Create Event</span>
+                <span class="relative grid size-5 shrink-0 place-items-center text-zinc-400">
+                  <svg lucideCalendarDays class="size-4" aria-hidden="true"></svg>
+                  <svg lucidePlus class="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full bg-zinc-800 text-zinc-300" aria-hidden="true"></svg>
+                </span>
+              </button>
+              <button class="flex h-9 w-full cursor-pointer items-center gap-3 rounded px-2 text-left transition hover:bg-indigo-500 hover:text-white" type="button" role="menuitem">
+                <span class="min-w-0 flex-1 truncate">App Directory</span>
+                <svg lucideSparkles class="size-4 shrink-0 text-zinc-400" aria-hidden="true"></svg>
+              </button>
+              <div class="my-2 h-px bg-white/10"></div>
+              <button class="flex h-9 w-full cursor-pointer items-center gap-3 rounded px-2 text-left transition hover:bg-indigo-500 hover:text-white" type="button" role="menuitem">
+                <span class="min-w-0 flex-1 truncate">Notification Settings</span>
+                <svg lucideBell class="size-4 shrink-0 text-zinc-400" aria-hidden="true"></svg>
+              </button>
+              <button class="flex h-9 w-full cursor-pointer items-center gap-3 rounded px-2 text-left transition hover:bg-indigo-500 hover:text-white" type="button" role="menuitem">
+                <span class="min-w-0 flex-1 truncate">Privacy Settings</span>
+                <svg lucideShield class="size-4 shrink-0 text-zinc-400" aria-hidden="true"></svg>
+              </button>
+              <div class="my-2 h-px bg-white/10"></div>
+              <button class="flex h-9 w-full cursor-pointer items-center gap-3 rounded px-2 text-left transition hover:bg-indigo-500 hover:text-white" type="button" role="menuitem">
+                <span class="min-w-0 flex-1 truncate">Edit Per-server Profile</span>
+                <svg lucidePencil class="size-4 shrink-0 text-zinc-400" aria-hidden="true"></svg>
+              </button>
+              <button class="flex h-9 w-full cursor-pointer items-center gap-3 rounded px-2 text-left transition hover:bg-indigo-500 hover:text-white" type="button" role="menuitem">
+                <span class="min-w-0 flex-1 truncate">Hide Muted Channels</span>
+                <span class="size-5 shrink-0 rounded border border-zinc-500"></span>
+              </button>
+            </section>
+          }
+        } @else {
+          <button class="flex h-8 w-full cursor-pointer items-center justify-center rounded-md bg-zinc-800 px-3 text-sm font-bold text-zinc-100 transition hover:bg-zinc-800" type="button">
+            Find or start a conversation
+          </button>
+        }
+      </header>
+
+      <section class="flex-1 overflow-y-auto px-2 pb-3 pt-3">
+        <!-- Server mode shows shortcuts plus text/voice channels. -->
+        @if (mainView() === 'server') {
+          <nav class="space-y-1 border-b border-white/10 pb-3" aria-label="Server shortcuts">
+            <button class="flex w-full cursor-pointer items-center gap-3 rounded px-2 py-2 text-left text-sm font-semibold text-zinc-400 transition hover:bg-white/5 hover:text-zinc-200">
+              <svg lucideCalendarDays class="size-5 shrink-0" aria-hidden="true"></svg>
+              <span class="truncate">Events</span>
+            </button>
+            <button class="flex w-full cursor-pointer items-center gap-3 rounded px-2 py-2 text-left text-sm font-semibold text-zinc-400 transition hover:bg-white/5 hover:text-zinc-200">
+              <svg lucideShield class="size-5 shrink-0" aria-hidden="true"></svg>
+              <span class="truncate">Server Boosts</span>
+            </button>
+          </nav>
+
+          @if (informationChannels().length) {
+            <div class="mt-3">
+              <div class="group mb-1 flex items-center justify-between px-1 text-xs font-semibold text-zinc-400">
+                <button class="flex cursor-pointer items-center gap-1 rounded py-1 text-left hover:text-zinc-200" aria-label="Collapse information channels">
+                  <span>Information</span>
+                  <svg lucideChevronDown class="size-3.5" aria-hidden="true"></svg>
+                </button>
+                <button class="grid size-6 cursor-pointer place-items-center rounded text-zinc-400 hover:bg-white/10 hover:text-white" aria-label="Create information channel" title="Create channel">
+                  <svg lucidePlus class="size-4" aria-hidden="true"></svg>
+                </button>
+              </div>
+
+              <nav class="space-y-1" aria-label="Information channels">
+                <!-- track channel.name helps Angular update lists efficiently. -->
+                @for (channel of informationChannels(); track channel.name) {
+                  <div class="group flex items-center rounded text-zinc-400 transition hover:bg-white/5 focus-within:bg-white/5 data-[active=true]:bg-zinc-700 data-[active=true]:text-white" [attr.data-active]="channel.name === selectedChannelName()">
+                    <button class="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-left text-sm font-medium hover:text-white" [attr.aria-label]="'Open #' + channel.name" (click)="selectChannel(channel.name)">
+                      <svg lucideHash class="size-4 shrink-0 text-zinc-500" aria-hidden="true"></svg>
+                      <span class="truncate">{{ channel.name }}</span>
+                    </button>
+                    <div class="mr-1 flex shrink-0 items-center gap-0.5 opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100">
+                      <button class="grid size-6 cursor-pointer place-items-center rounded text-zinc-400 hover:bg-white/10 hover:text-white" type="button" [attr.aria-label]="'Add people to #' + channel.name" title="Add people" (click)="openInviteModal(); $event.stopPropagation()">
+                        <span class="relative grid size-4 place-items-center">
+                          <svg lucideUsers class="size-3.5" aria-hidden="true"></svg>
+                          <svg lucidePlus class="absolute -bottom-1 -right-1 size-2.5 rounded-full bg-zinc-700 text-white" aria-hidden="true"></svg>
+                        </span>
+                      </button>
+                      <button class="grid size-6 cursor-pointer place-items-center rounded text-zinc-400 hover:bg-white/10 hover:text-white" [attr.aria-label]="'Edit #' + channel.name" title="Edit channel">
+                        <svg lucideSettings class="size-3.5" aria-hidden="true"></svg>
+                      </button>
+                    </div>
+                  </div>
+                }
+              </nav>
+            </div>
+          }
+
+          <div class="mt-4">
+            <div class="group mb-1 flex items-center justify-between px-1 text-xs font-semibold text-zinc-400">
+              <button class="flex cursor-pointer items-center gap-1 rounded py-1 text-left hover:text-zinc-200" aria-label="Collapse text channels">
+                <span>Text Channels</span>
+                <svg lucideChevronDown class="size-3.5" aria-hidden="true"></svg>
+              </button>
+              <button class="grid size-6 cursor-pointer place-items-center rounded text-zinc-400 hover:bg-white/10 hover:text-white" aria-label="Create text channel" title="Create channel">
+                <svg lucidePlus class="size-4" aria-hidden="true"></svg>
+              </button>
+            </div>
+
+            <nav class="space-y-1" aria-label="Text channels">
+              <!-- Reuses the same channel row pattern for normal text channels. -->
+              @for (channel of textChannels(); track channel.name) {
+                <div class="group flex items-center rounded text-zinc-400 transition hover:bg-white/5 focus-within:bg-white/5 data-[active=true]:bg-zinc-700 data-[active=true]:text-white" [attr.data-active]="channel.name === selectedChannelName()">
+                  <button class="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-left text-sm font-medium hover:text-white" [attr.aria-label]="'Open #' + channel.name" (click)="selectChannel(channel.name)">
+                    <svg lucideHash class="size-4 shrink-0 text-zinc-500" aria-hidden="true"></svg>
+                    <span class="truncate">{{ channel.name }}</span>
+                  </button>
+                  <div class="mr-1 flex shrink-0 items-center gap-0.5 opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100">
+                    <button class="grid size-6 cursor-pointer place-items-center rounded text-zinc-400 hover:bg-white/10 hover:text-white" type="button" [attr.aria-label]="'Add people to #' + channel.name" title="Add people" (click)="openInviteModal(); $event.stopPropagation()">
+                      <span class="relative grid size-4 place-items-center">
+                        <svg lucideUsers class="size-3.5" aria-hidden="true"></svg>
+                        <svg lucidePlus class="absolute -bottom-1 -right-1 size-2.5 rounded-full bg-zinc-700 text-white" aria-hidden="true"></svg>
+                      </span>
+                    </button>
+                    <button class="grid size-6 cursor-pointer place-items-center rounded text-zinc-400 hover:bg-white/10 hover:text-white" [attr.aria-label]="'Edit #' + channel.name" title="Edit channel">
+                      <svg lucideSettings class="size-3.5" aria-hidden="true"></svg>
+                    </button>
+                  </div>
+                </div>
+              }
+            </nav>
+          </div>
+
+          <div class="mt-4">
+            <div class="group mb-1 flex items-center justify-between px-1 text-xs font-semibold text-zinc-400">
+              <button class="flex cursor-pointer items-center gap-1 rounded py-1 text-left hover:text-zinc-200" aria-label="Collapse voice channels">
+                <span>Voice Channels</span>
+                <svg lucideChevronDown class="size-3.5" aria-hidden="true"></svg>
+              </button>
+              <button class="grid size-6 cursor-pointer place-items-center rounded text-zinc-400 hover:bg-white/10 hover:text-white" aria-label="Create voice channel" title="Create channel">
+                <svg lucidePlus class="size-4" aria-hidden="true"></svg>
+              </button>
+            </div>
+
+            <nav class="space-y-1" aria-label="Voice channels">
+              <!-- Clicking a voice channel stores the connected voice state. -->
+              @for (voiceChannel of voiceChannels(); track voiceChannel) {
+                <div class="rounded-md transition" [ngClass]="connectedVoiceChannel() === voiceChannel ? 'bg-zinc-800' : ''">
+                  <button class="group flex w-full cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-left text-sm font-medium transition hover:bg-white/5 hover:text-white" [ngClass]="connectedVoiceChannel() === voiceChannel ? 'text-white' : 'text-zinc-400'" (click)="joinVoiceChannel(voiceChannel)">
+                    <svg lucideVolume2 class="size-4 shrink-0" [ngClass]="connectedVoiceChannel() === voiceChannel ? 'text-emerald-400' : 'text-zinc-500'" aria-hidden="true"></svg>
+                    <span class="min-w-0 flex-1 truncate">{{ voiceChannel }}</span>
+                    @if (connectedVoiceChannel() === voiceChannel) {
+                      <span class="flex shrink-0 items-center gap-1 text-zinc-300">
+                        <svg lucideMessageSquareText class="size-3.5" aria-hidden="true"></svg>
+                        <span class="relative grid size-4 place-items-center">
+                          <svg lucideUsers class="size-3.5" aria-hidden="true"></svg>
+                          <svg lucidePlus class="absolute -bottom-1 -right-1 size-2.5 rounded-full bg-zinc-800 text-white" aria-hidden="true"></svg>
+                        </span>
+                        <svg lucideSettings class="size-3.5" aria-hidden="true"></svg>
+                      </span>
+                    }
+                  </button>
+
+                  @if (connectedVoiceChannel() === voiceChannel) {
+                    <!-- Extra rows are only shown under the connected voice channel. -->
+                    <div class="ml-8 space-y-1 pb-1 pr-2">
+                      <button class="flex w-full cursor-pointer items-center gap-1 rounded py-0.5 text-left text-[11px] font-semibold text-zinc-500 transition hover:text-zinc-300" aria-label="Set a channel status">
+                        <span class="truncate">Set a channel status</span>
+                        <svg lucidePencil class="size-3" aria-hidden="true"></svg>
+                      </button>
+                      <button class="invite-voice-row flex w-full cursor-pointer items-center gap-2 rounded py-1 text-left text-sm font-semibold text-zinc-500 transition hover:text-zinc-300" type="button" (click)="openInviteModal()" aria-label="Invite to Voice">
+                        <span class="invite-voice-progress shrink-0">
+                          <svg lucideUsers class="size-2.5" aria-hidden="true"></svg>
+                        </span>
+                        <span class="min-w-0 flex-1 truncate">Invite to Voice</span>
+                        <svg lucideChevronRight class="size-4 shrink-0" aria-hidden="true"></svg>
+                      </button>
+                      <div class="flex items-center gap-2 rounded py-1 text-sm font-semibold text-zinc-400">
+                        <span class="relative grid size-6 shrink-0 place-items-center rounded-full bg-indigo-500 text-white shadow-sm shadow-black/20">
+                          <svg lucideGamepad2 class="size-3.5" aria-hidden="true"></svg>
+                          <span class="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full border-2 border-zinc-950 bg-emerald-400"></span>
+                        </span>
+                        <span class="min-w-0 flex-1 truncate">{{ footerUserName() }}</span>
+                        <svg lucideMicOff class="size-3.5 shrink-0 text-zinc-500" aria-hidden="true"></svg>
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
+            </nav>
+          </div>
+        } @else {
+          <!-- Friends/DM mode uses the same sidebar space for direct messages. -->
+          <nav class="space-y-2" aria-label="Direct message navigation">
+            <button class="flex h-10 w-full cursor-pointer items-center gap-3 rounded-md bg-zinc-700 px-2 text-left text-sm font-bold text-white" [attr.data-active]="mainView() === 'friends'" (click)="openFriends()">
+              <svg lucideUsers class="size-5 shrink-0 text-zinc-300" aria-hidden="true"></svg>
+              <span class="min-w-0 flex-1 truncate">Friends</span>
+              <span class="grid size-4 place-items-center rounded-full bg-rose-500 text-[10px] font-black text-white">1</span>
+            </button>
+            <button class="flex h-10 w-full cursor-pointer items-center gap-3 rounded-md px-2 text-left text-sm font-bold text-zinc-400 transition hover:bg-white/5 hover:text-zinc-200">
+              <svg lucideGift class="size-5 shrink-0" aria-hidden="true"></svg>
+              <span class="min-w-0 flex-1 truncate">Shop</span>
+              <span class="rounded-full bg-white px-2 py-0.5 text-[10px] font-black text-zinc-950">NEW</span>
+            </button>
+            <button class="flex h-10 w-full cursor-pointer items-center gap-3 rounded-md bg-purple-950/70 px-2 text-left text-sm font-bold text-white transition hover:bg-purple-900/80">
+              <svg lucideCircleQuestionMark class="size-5 shrink-0" aria-hidden="true"></svg>
+              <span class="min-w-0 flex-1 truncate">Quests</span>
+              <span class="rounded-full bg-indigo-500 px-2 py-0.5 text-[10px] font-black text-white">NEW</span>
+            </button>
+          </nav>
+
+          <div class="mt-4 flex items-center justify-between px-2 text-xs font-bold text-zinc-400">
+            <span>Direct Messages</span>
+            <button class="grid size-6 cursor-pointer place-items-center rounded text-zinc-400 transition hover:bg-white/10 hover:text-white" type="button" aria-label="Create direct message">
+              <svg lucidePlus class="size-4" aria-hidden="true"></svg>
+            </button>
+          </div>
+          <div class="mt-2 space-y-1">
+            @for (friend of friendRows(); track friend.id) {
+              <button class="flex h-10 w-full cursor-pointer items-center gap-3 rounded-md px-2 text-left transition hover:bg-white/5 data-[active=true]:bg-zinc-700" [attr.data-active]="selectedDirectMessageUserId() === friend.id" (click)="openDirectMessage(friend.id)">
+                <span class="relative grid size-8 shrink-0 place-items-center rounded-full text-xs font-black text-zinc-950" [ngClass]="memberAvatarClass(friend)">
+                  {{ memberInitials(friend) }}
+                  <span class="absolute -bottom-0.5 -right-0.5 size-3 rounded-full border-2 border-zinc-950" [ngClass]="{
+                    'bg-emerald-400': friend.status === 'online',
+                    'bg-amber-400': friend.status === 'idle',
+                    'bg-zinc-500': friend.status === 'offline'
+                  }"></span>
+                </span>
+                <span class="min-w-0 flex-1 truncate text-sm font-semibold text-zinc-300">{{ friend.name }}</span>
+                @if (friend.messageCount === 0) {
+                  <span class="rounded-md bg-zinc-800 px-3 py-1.5 text-xs font-black text-white">👋 Wave</span>
+                }
+              </button>
+            } @empty {
+              <div class="space-y-4 px-2 pt-1">
+                @for (slot of [1, 2, 3, 4, 5, 6, 7, 8, 9]; track slot) {
+                  <div class="flex items-center gap-3">
+                    <span class="size-8 shrink-0 rounded-full bg-zinc-900"></span>
+                    <span class="h-5 flex-1 rounded-full bg-zinc-900"></span>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        }
+      </section>
+    </aside>
+
+      <!-- Bottom user/voice bar stays aligned with the left sidebar. -->
+      <app-user-footer
+        [user]="user"
+        [currentUserMember]="currentUserMember()"
+        [selectedProfileMember]="selectedProfileMember()"
+        [selectedProfileMemberId]="selectedProfileMemberId()"
+        [profilePopoverSource]="profilePopoverSource()"
+        [voiceConnected]="voiceConnected()"
+        [voiceConnectionLabel]="voiceConnectionLabel()"
+        [isMuted]="isMuted()"
+        [isDeafened]="isDeafened()"
+        [currentPresence]="currentPresence()"
+        [footerStatusText]="footerStatusText()"
+        [thoughtBubbleText]="thoughtBubbleText()"
+        [hasCustomStatus]="hasCustomStatus()"
+        (profileClosed)="closeProfile()"
+        (presenceSelected)="setPresence($event)"
+        (statusModalOpened)="openStatusModal()"
+        (customStatusDeleted)="deleteCustomStatus()"
+        (logoutClicked)="logout()"
+        (voiceLeft)="leaveVoiceChannel()"
+        (currentUserProfileToggled)="toggleCurrentUserProfile($event)"
+        (muteToggled)="toggleMute()"
+        (deafenToggled)="toggleDeafen()"
+        (userSettingsOpened)="openUserSettings()"
+        (tooltipShown)="showToolbarTooltip($event.event, $event.label, $event.placement)"
+        (tooltipHidden)="hideToolbarTooltip()"
+      ></app-user-footer>
+    </div>
+
+    <!-- Main content column: channel header, messages/friends/DMs, and message input. -->
+    <section class="relative col-start-2 row-start-2 flex min-w-0 flex-col bg-zinc-900">
+      <header class="flex h-12 shrink-0 items-center gap-2 border-b border-zinc-800 bg-zinc-900 px-3 shadow-sm sm:gap-3 sm:px-4">
+        <!-- Header changes based on the current mainView signal. -->
+        @if (mainView() === 'server') {
+          <svg lucideHash class="size-5 text-zinc-500" aria-hidden="true"></svg>
+          <h2 class="min-w-0 truncate text-sm font-semibold">{{ selectedChannel().name }}</h2>
+          } @else if (mainView() === 'friends') {
+            <div class="flex min-w-0 items-center gap-5">
+              <div class="flex items-center gap-2 text-sm font-bold text-white">
+                <svg lucideUsers class="size-5 text-zinc-400" aria-hidden="true"></svg>
+                <span>Friends</span>
+              </div>
+              <span class="text-zinc-600">·</span>
+              @if (friendRows().length) {
+                <button class="cursor-pointer rounded-md bg-zinc-700 px-3 py-1.5 text-sm font-bold text-white" type="button">All</button>
+              } @else {
+                <button class="cursor-pointer text-sm font-bold text-zinc-400 transition hover:text-white" type="button">Pending</button>
+                <span class="grid size-4 place-items-center rounded-full bg-rose-500 text-[10px] font-black text-white">1</span>
+              }
+              <button class="cursor-pointer rounded-md bg-indigo-900 px-3 py-1.5 text-sm font-bold text-indigo-200 transition hover:bg-indigo-800" type="button">Add Friend</button>
+            </div>
+        } @else {
+          @if (selectedDirectMessageUser(); as friend) {
+            <button class="relative grid size-7 place-items-center rounded-full text-xs font-bold text-zinc-950" [ngClass]="memberAvatarClass(friend)" (click)="openProfile(friend.id)" [attr.aria-label]="'Open profile for ' + friend.name">
+              {{ memberInitials(friend) }}
+            </button>
+            <button class="min-w-0 truncate text-left text-sm font-semibold hover:underline" (click)="openProfile(friend.id)">{{ friend.name }}</button>
+          }
+        }
+
+        <div class="ml-auto flex min-w-0 items-center gap-1">
+          @if (mainView() === 'server') {
+            <button class="hidden size-8 cursor-pointer place-items-center rounded text-zinc-400 hover:bg-white/5 hover:text-white sm:grid" (mouseenter)="showToolbarTooltip($event, 'Threads')" (focus)="showToolbarTooltip($event, 'Threads')" (mouseleave)="hideToolbarTooltip()" (blur)="hideToolbarTooltip()" title="Threads" aria-label="Threads">
+              <svg lucideMessageSquareText class="size-4" aria-hidden="true"></svg>
+            </button>
+            <button class="hidden size-8 cursor-pointer place-items-center rounded text-zinc-400 hover:bg-white/5 hover:text-white sm:grid" (mouseenter)="showToolbarTooltip($event, 'Notification Settings')" (focus)="showToolbarTooltip($event, 'Notification Settings')" (mouseleave)="hideToolbarTooltip()" (blur)="hideToolbarTooltip()" title="Notification Settings" aria-label="Notification Settings">
+              <svg lucideBell class="size-4" aria-hidden="true"></svg>
+            </button>
+            <button class="hidden size-8 cursor-pointer place-items-center rounded text-zinc-400 hover:bg-white/5 hover:text-white md:grid" (mouseenter)="showToolbarTooltip($event, 'Pinned Messages')" (focus)="showToolbarTooltip($event, 'Pinned Messages')" (mouseleave)="hideToolbarTooltip()" (blur)="hideToolbarTooltip()" title="Pinned Messages" aria-label="Pinned Messages">
+              <svg lucidePin class="size-4" aria-hidden="true"></svg>
+            </button>
+            <button class="grid size-8 cursor-pointer place-items-center rounded hover:bg-white/5 hover:text-white" [class.text-white]="memberListVisible()" [class.text-zinc-400]="!memberListVisible()" (mouseenter)="showToolbarTooltip($event, 'Member List')" (focus)="showToolbarTooltip($event, 'Member List')" (mouseleave)="hideToolbarTooltip()" (blur)="hideToolbarTooltip()" (click)="toggleMemberList()" title="Member List" aria-label="Toggle member list">
+              <svg lucideUsers class="size-4" aria-hidden="true"></svg>
+            </button>
+          } @else if (mainView() === 'friends') {
+            <button class="grid size-8 cursor-pointer place-items-center rounded text-zinc-400 transition hover:bg-white/5 hover:text-white" type="button" aria-label="New group DM">
+              <svg lucideUserPlus class="size-4" aria-hidden="true"></svg>
+            </button>
+          } @else {
+            <button class="hidden size-8 cursor-pointer place-items-center rounded text-zinc-400 hover:bg-white/5 hover:text-white sm:grid" (mouseenter)="showToolbarTooltip($event, 'Start Voice Call')" (focus)="showToolbarTooltip($event, 'Start Voice Call')" (mouseleave)="hideToolbarTooltip()" (blur)="hideToolbarTooltip()" title="Start Voice Call" aria-label="Start Voice Call">
+              <svg lucidePhone class="size-4" aria-hidden="true"></svg>
+            </button>
+            <button class="hidden size-8 cursor-pointer place-items-center rounded text-zinc-400 hover:bg-white/5 hover:text-white sm:grid" (mouseenter)="showToolbarTooltip($event, 'Start Video Call')" (focus)="showToolbarTooltip($event, 'Start Video Call')" (mouseleave)="hideToolbarTooltip()" (blur)="hideToolbarTooltip()" title="Start Video Call" aria-label="Start Video Call">
+              <svg lucideVideo class="size-4" aria-hidden="true"></svg>
+            </button>
+            <button class="hidden size-8 cursor-pointer place-items-center rounded text-zinc-400 hover:bg-white/5 hover:text-white md:grid" (mouseenter)="showToolbarTooltip($event, 'Pinned Messages')" (focus)="showToolbarTooltip($event, 'Pinned Messages')" (mouseleave)="hideToolbarTooltip()" (blur)="hideToolbarTooltip()" title="Pinned Messages" aria-label="Pinned Messages">
+              <svg lucidePin class="size-4" aria-hidden="true"></svg>
+            </button>
+            <button class="hidden size-8 cursor-pointer place-items-center rounded text-zinc-400 hover:bg-white/5 hover:text-white md:grid" (mouseenter)="showToolbarTooltip($event, 'Add Friend to DM')" (focus)="showToolbarTooltip($event, 'Add Friend to DM')" (mouseleave)="hideToolbarTooltip()" (blur)="hideToolbarTooltip()" title="Add Friend to DM" aria-label="Add Friend to DM">
+              <svg lucideUserPlus class="size-4" aria-hidden="true"></svg>
+            </button>
+            <button class="hidden size-8 cursor-pointer place-items-center rounded text-white hover:bg-white/5 md:grid" (mouseenter)="showToolbarTooltip($event, 'User Profile')" (focus)="showToolbarTooltip($event, 'User Profile')" (mouseleave)="hideToolbarTooltip()" (blur)="hideToolbarTooltip()" title="User Profile" aria-label="User Profile">
+              <svg lucideUsers class="size-4" aria-hidden="true"></svg>
+            </button>
+          }
+          @if (mainView() === 'server') {
+            <label class="hidden h-8 w-60 items-center gap-1.5 rounded-md border border-white/10 bg-zinc-950 px-2 text-xs text-zinc-500 lg:flex">
+              <span class="sr-only">Search</span>
+              <input class="w-full bg-transparent text-zinc-200 outline-none placeholder:text-zinc-500" [placeholder]="'Search ' + selectedServer().name" />
+              <svg lucideSearch class="size-4 shrink-0" aria-hidden="true"></svg>
+            </label>
+          } @else if (mainView() === 'dm') {
+            @if (selectedDirectMessageUser(); as friend) {
+              <label class="hidden h-8 w-60 items-center gap-1.5 rounded-md border border-white/10 bg-zinc-950 px-2 text-xs text-zinc-500 lg:flex">
+                <span class="sr-only">Search direct messages</span>
+                <input class="w-full bg-transparent text-zinc-200 outline-none placeholder:text-zinc-500" [placeholder]="'Search ' + friend.username" />
+                <svg lucideSearch class="size-4 shrink-0" aria-hidden="true"></svg>
+              </label>
+            }
+          }
+        </div>
+      </header>
+
+      <!-- One shared tooltip element is reused by top-bar and footer buttons. -->
+      @if (toolbarTooltip(); as tooltip) {
+        <div class="pointer-events-none fixed z-[60] -translate-x-1/2 rounded-md border border-white/10 bg-zinc-800 px-3 py-2 text-sm font-bold text-white shadow-lg shadow-black/30" [style.left.px]="tooltip.left" [style.top.px]="tooltip.top" role="tooltip">
+          <span class="absolute left-1/2 size-2 -translate-x-1/2 rotate-45 border bg-zinc-800" [ngClass]="tooltip.placement === 'top' ? '-bottom-1 border-l-0 border-t-0 border-white/10' : '-top-1 border-b-0 border-r-0 border-white/10'"></span>
+          {{ tooltip.label }}
+        </div>
+      }
+
+      <!-- Mobile navigation replaces the desktop sidebars on smaller screens. -->
+      @if (mainView() === 'server') {
+        <nav class="flex shrink-0 gap-2 overflow-x-auto border-b border-zinc-800 bg-zinc-950 px-3 py-2 md:hidden" aria-label="Mobile channels">
+          @for (channel of mobileChannels(); track channel.name) {
+            <button class="shrink-0 cursor-pointer rounded-full bg-white/5 px-3 py-1.5 text-xs font-semibold text-zinc-300 data-[active=true]:bg-indigo-500 data-[active=true]:text-white" [attr.data-active]="channel.name === selectedChannelName()" (click)="selectChannel(channel.name)">
+              # {{ channel.name }}
+            </button>
+          }
+        </nav>
+      } @else {
+        <nav class="flex shrink-0 gap-2 overflow-x-auto border-b border-zinc-800 bg-zinc-950 px-3 py-2 md:hidden" aria-label="Mobile direct messages">
+          <button class="shrink-0 rounded-full bg-white/5 px-3 py-1.5 text-xs font-semibold text-zinc-300 data-[active=true]:bg-indigo-500 data-[active=true]:text-white" [attr.data-active]="mainView() === 'friends' && friendFilter() === 'online'" (click)="setFriendFilter('online')">Online</button>
+          <button class="shrink-0 rounded-full bg-white/5 px-3 py-1.5 text-xs font-semibold text-zinc-300 data-[active=true]:bg-indigo-500 data-[active=true]:text-white" [attr.data-active]="mainView() === 'friends' && friendFilter() === 'all'" (click)="setFriendFilter('all')">All</button>
+          <button class="shrink-0 rounded-full bg-white/5 px-3 py-1.5 text-xs font-semibold text-zinc-300 data-[active=true]:bg-indigo-500 data-[active=true]:text-white" [attr.data-active]="mainView() === 'friends' && friendFilter() === 'pending'" (click)="setFriendFilter('pending')">Pending</button>
+          <button class="shrink-0 rounded-full bg-white/5 px-3 py-1.5 text-xs font-semibold text-zinc-300 data-[active=true]:bg-indigo-500 data-[active=true]:text-white" [attr.data-active]="mainView() === 'friends' && friendFilter() === 'blocked'" (click)="setFriendFilter('blocked')">Blocked</button>
+          @for (friend of friends; track friend.id) {
+            <button class="shrink-0 rounded-full bg-white/5 px-3 py-1.5 text-xs font-semibold text-zinc-300 data-[active=true]:bg-indigo-500 data-[active=true]:text-white" [attr.data-active]="selectedDirectMessageUserId() === friend.id" (click)="openProfile(friend.id)">
+              {{ memberInitials(friend) }}
+            </button>
+          }
+        </nav>
+      }
+
+      @if (mainView() === 'friends') {
+        <div class="flex-1 overflow-y-auto p-0">
+          <div class="h-full">
+            <!-- Friends view uses a two-column layout on desktop. -->
+            <div class="grid min-h-full grid-cols-1 lg:grid-cols-[minmax(0,1fr)_356px]">
+              <section class="min-w-0 border-r border-zinc-800 px-7 py-5">
+                @if (friendRows().length) {
+                  <label class="flex h-10 max-w-[506px] items-center gap-3 rounded-lg border border-white/10 bg-zinc-950 px-3 text-zinc-400">
+                    <span class="sr-only">Search friends</span>
+                    <svg lucideSearch class="size-5 shrink-0" aria-hidden="true"></svg>
+                    <input class="min-w-0 flex-1 bg-transparent text-sm font-medium text-zinc-100 outline-none placeholder:text-zinc-400" placeholder="Search" />
+                  </label>
+
+                  <h3 class="mt-6 text-sm font-black text-white">All friends - {{ friendRows().length }}</h3>
+                  <div class="mt-4 border-t border-white/10">
+                    @for (friend of friendRows(); track friend.id) {
+                      <button class="group flex h-16 w-full cursor-pointer items-center gap-3 border-b border-transparent text-left transition hover:bg-white/5" (click)="openDirectMessage(friend.id)">
+                        <span class="relative grid size-9 shrink-0 place-items-center rounded-full text-xs font-black text-zinc-950" [ngClass]="memberAvatarClass(friend)">
+                          {{ memberInitials(friend) }}
+                          <span class="absolute -bottom-0.5 -right-0.5 size-3 rounded-full border-2 border-zinc-900" [ngClass]="{
+                            'bg-emerald-400': friend.status === 'online',
+                            'bg-amber-400': friend.status === 'idle',
+                            'bg-zinc-500': friend.status === 'offline'
+                          }"></span>
+                        </span>
+                        <span class="min-w-0 flex-1">
+                          <span class="block truncate text-sm font-bold text-white">{{ friend.name }}</span>
+                          <span class="block truncate text-sm font-bold capitalize text-zinc-500">{{ friend.status }}</span>
+                        </span>
+                        <span class="grid size-9 place-items-center rounded-full text-zinc-400 transition group-hover:bg-zinc-800 group-hover:text-white">
+                          <svg lucideMessageSquareText class="size-5" aria-hidden="true"></svg>
+                        </span>
+                        <span class="grid size-9 place-items-center rounded-full text-zinc-400 transition group-hover:bg-zinc-800 group-hover:text-white">
+                          <span class="text-xl leading-none">⋮</span>
+                        </span>
+                      </button>
+                    }
+                  </div>
+                } @else {
+                  <div class="relative border-b border-white/10 pb-5">
+                    <div class="max-w-xl">
+                      <h3 class="text-xl font-black text-white">Add Friend</h3>
+                      <p class="mt-1 text-sm font-medium text-zinc-100">You can add friends with their Discord username.</p>
+
+                      <label class="mt-5 flex h-[54px] items-center gap-3 rounded-lg border border-sky-500 bg-zinc-950 px-3">
+                        <span class="sr-only">Enter a username</span>
+                        <input class="min-w-0 flex-1 bg-transparent text-base font-medium text-zinc-100 outline-none placeholder:text-zinc-500" placeholder="Enter a username" />
+                        <button class="shrink-0 cursor-pointer rounded-md bg-indigo-500 px-4 py-2 text-sm font-black text-indigo-200 transition hover:bg-indigo-400" type="button">Send Friend Request</button>
+                      </label>
+                    </div>
+
+                    <div class="absolute right-10 top-0 hidden size-20 place-items-center rounded-2xl bg-indigo-500 text-4xl shadow-lg shadow-black/20 lg:grid">
+                      🤖
+                    </div>
+                  </div>
+
+                  <section class="py-6">
+                    <h3 class="text-xl font-black text-white">Other Places to Make Friends</h3>
+                    <p class="mt-2 max-w-xl text-base font-medium leading-6 text-zinc-100">
+                      Don't have a username on hand? Check out our list of public servers that includes everything from gaming to cooking, music, anime and more.
+                    </p>
+
+                    <button class="mt-5 flex min-h-14 w-[270px] cursor-pointer items-center gap-4 rounded-lg border border-white/10 bg-zinc-800 px-4 text-left text-sm font-black text-white transition hover:bg-zinc-800" type="button">
+                      <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-emerald-500 text-white">
+                        <svg lucideCompass class="size-5" aria-hidden="true"></svg>
+                      </span>
+                      <span class="min-w-0 flex-1 text-center leading-5">Explore Discoverable<br />Servers</span>
+                      <svg lucideChevronRight class="size-5 shrink-0 text-zinc-400" aria-hidden="true"></svg>
+                    </button>
+                  </section>
+                }
+              </section>
+
+              <aside class="hidden px-4 py-5 lg:block">
+                <h3 class="text-xl font-black text-white">Active Now</h3>
+                <div class="mt-5 rounded-lg bg-zinc-800 px-7 py-8 text-center">
+                  <p class="text-base font-black text-white">It's quiet for now...</p>
+                  <p class="mt-2 text-sm leading-5 text-zinc-400">When a friend starts an activity like playing a game or hanging out on voice, we'll show it here!</p>
+                </div>
+              </aside>
+            </div>
+          </div>
+        </div>
+      } @else {
+        <app-message-pane
+          [mode]="mainView() === 'dm' ? 'dm' : 'server'"
+          [serverId]="selectedServerId()"
+          [serverName]="selectedServer().name"
+          [channel]="selectedChannel()"
+          [directUser]="selectedDirectMessageUser()"
+          [currentUser]="currentUser()"
+          [downloadAppStepCompleted]="downloadAppStepCompleted()"
+          (inviteModalOpened)="openInviteModal()"
+          (downloadModalOpened)="openDownloadModal()"
+          (profileOpened)="openProfile($event)"
+        ></app-message-pane>
+      }
+
+    </section>
+
+    <!-- Right column is either the server member list or the selected DM profile. -->
+    @if (memberListVisible() || mainView() === 'dm') {
+    <aside class="relative col-start-3 row-start-2 hidden bg-zinc-950 xl:block" [ngClass]="mainView() === 'dm' ? 'border-l border-zinc-800 p-0' : 'px-3 py-5'">
+      @if (selectedProfileMember(); as profile) {
+        @if (profilePopoverSource() === 'member-list') {
+          <div class="fixed inset-0 z-[70]" (pointerdown)="closeProfile()"></div>
+          <app-profile-popover class="absolute right-[calc(100%+16px)] top-7 z-[80] block" [profile]="profile" variant="member-list" [thoughtText]="thoughtBubbleText()" [customThought]="hasCustomStatus()" (thoughtClicked)="openStatusModal()" (thoughtDeleted)="deleteCustomStatus()"></app-profile-popover>
+        }
+      }
+
+      @if (mainView() === 'server') {
+        <h3 class="mb-3 px-2 text-xs font-semibold uppercase tracking-wide text-zinc-400">Online - 4</h3>
+        <div class="space-y-1">
+          @for (member of members; track member.id) {
+            <button class="flex w-full items-center gap-3 rounded px-2 py-2 text-left transition hover:bg-white/5 data-[active=true]:bg-zinc-700" [attr.data-active]="profilePopoverSource() === 'member-list' && selectedProfileMemberId() === member.id" (click)="openProfile(member.id, 'member-list')">
+              <span class="relative grid size-9 place-items-center rounded-full text-xs font-bold text-white" [ngClass]="memberAvatarClass(member)">
+                {{ memberInitials(member) }}
+                <span class="absolute bottom-0 right-0 size-3 rounded-full border-2 border-zinc-800" [ngClass]="{
+                  'bg-emerald-400': member.status === 'online',
+                  'bg-amber-400': member.status === 'idle',
+                  'bg-zinc-500': member.status === 'offline'
+                }"></span>
+              </span>
+              <span class="min-w-0">
+                <span class="block truncate text-sm font-semibold text-zinc-300">{{ member.name }}</span>
+                <span class="block truncate text-xs text-zinc-500">{{ member.role }}</span>
+              </span>
+            </button>
+          }
+        </div>
+      } @else if (mainView() === 'dm') {
+        @if (selectedDirectMessageUser(); as friend) {
+          <div class="flex h-full flex-col bg-zinc-800">
+            <div class="relative h-30 bg-teal-950">
+              <div class="absolute right-3 top-3 flex gap-2">
+                <button class="grid size-8 cursor-pointer place-items-center rounded-full bg-zinc-900/80 text-zinc-300 transition hover:bg-zinc-900 hover:text-white" type="button" aria-label="Add friend to DM profile">
+                  <svg lucideUserPlus class="size-4" aria-hidden="true"></svg>
+                </button>
+                <button class="grid size-8 cursor-pointer place-items-center rounded-full bg-zinc-900/80 text-zinc-300 transition hover:bg-zinc-900 hover:text-white" type="button" aria-label="More profile actions">
+                  <span class="text-xl leading-none">...</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="relative flex-1 px-4 pb-4 pt-14">
+              <button class="absolute -top-14 left-4 grid size-20 place-items-center rounded-full border-8 border-zinc-800 text-2xl font-black text-zinc-950 shadow-lg shadow-black/30" [ngClass]="memberAvatarClass(friend)" (click)="openProfile(friend.id, 'member-list')" [attr.aria-label]="'Open profile for ' + friend.name">{{ memberInitials(friend) }}</button>
+              <button class="block text-left text-2xl font-black leading-7 text-white hover:underline" (click)="openProfile(friend.id, 'member-list')">{{ friend.name }}</button>
+              <p class="mt-1 text-sm font-medium text-white">{{ friend.username }} <span class="ml-2 inline-grid size-4 place-items-center rounded-full bg-cyan-500 text-[10px] font-black text-zinc-950">#</span></p>
+
+              <section class="mt-5 rounded-lg bg-zinc-700/60 p-4">
+                <h3 class="text-xs font-black text-white">Member Since</h3>
+                <p class="mt-2 text-sm font-semibold text-zinc-100">{{ friend.memberSince }}</p>
+              </section>
+            </div>
+
+            <footer class="border-t border-zinc-700 p-4 text-center">
+              <button class="cursor-pointer text-sm font-bold text-white hover:underline" type="button">View Full Profile</button>
+            </footer>
+          </div>
+        }
+      } @else {
+        <h3 class="mb-3 px-2 text-xs font-semibold uppercase tracking-wide text-zinc-400">Friends</h3>
+        <div class="space-y-1">
+          @for (friend of friends; track friend.id) {
+            <button class="flex w-full items-center gap-3 rounded px-2 py-2 text-left transition hover:bg-white/5 data-[active=true]:bg-zinc-700" [attr.data-active]="profilePopoverSource() === 'member-list' && selectedProfileMemberId() === friend.id" (click)="openProfile(friend.id, 'member-list')">
+              <span class="grid size-9 place-items-center rounded-full text-xs font-bold text-white" [ngClass]="memberAvatarClass(friend)">{{ memberInitials(friend) }}</span>
+              <span class="min-w-0">
+                <span class="block truncate text-sm font-semibold text-zinc-300">{{ friend.name }}</span>
+                <span class="block truncate text-xs text-zinc-500">{{ friend.status }}</span>
+              </span>
+            </button>
+          }
+        </div>
+      }
+    </aside>
+    }
+  </div>
+
+  <!-- Invite modal is shared by the sidebar invite, channel invite, and welcome checklist buttons. -->
+  @if (inviteModalVisible()) {
+    <div class="modal-backdrop absolute inset-0 z-50 grid cursor-pointer place-items-center overflow-y-auto bg-black/75 px-4 py-6" (click)="closeInviteModal()">
+      <section class="create-server-modal-panel flex h-[720px] max-h-[calc(100dvh-48px)] w-full max-w-[480px] cursor-default flex-col overflow-hidden rounded-xl border border-white/10 bg-zinc-800 shadow-2xl shadow-black/70" role="dialog" aria-modal="true" [attr.aria-label]="'Invite friends to ' + selectedServer().name" (click)="$event.stopPropagation()">
+        <header class="relative px-6 pb-4 pt-6">
+          <h2 class="pr-10 text-xl font-black leading-6 text-white">Invite friends to {{ selectedServer().name }}</h2>
+          <p class="mt-2 text-sm font-medium text-zinc-400">Recipients will land in # {{ selectedChannelName() }}</p>
+          <button class="absolute right-3 top-3 grid size-9 cursor-pointer place-items-center rounded text-zinc-400 transition hover:bg-white/10 hover:text-white" type="button" (click)="closeInviteModal()" aria-label="Close invite menu">
+            <svg lucideX class="size-5" aria-hidden="true"></svg>
+          </button>
+        </header>
+
+        <div class="px-6">
+          <label class="flex h-10 items-center gap-3 rounded-lg border border-white/10 bg-zinc-900 px-3 text-sm text-zinc-400 focus-within:border-sky-500 focus-within:ring-1 focus-within:ring-sky-500">
+            <span class="sr-only">Search for friends</span>
+            <svg lucideSearch class="size-5 shrink-0" aria-hidden="true"></svg>
+            <input class="min-w-0 flex-1 bg-transparent text-zinc-100 outline-none placeholder:text-zinc-400" type="search" [value]="inviteSearchTerm()" (input)="updateInviteSearch($event)" placeholder="Search for friends" />
+          </label>
+        </div>
+
+        <section class="min-h-0 flex-1 overflow-y-auto px-6 py-4" aria-label="Friend invite list">
+          @for (friend of inviteFriendRows(); track friend.id) {
+            <div class="flex h-12 items-center gap-3">
+              <span class="relative grid size-9 shrink-0 place-items-center rounded-full text-xs font-black text-zinc-950" [ngClass]="memberAvatarClass(friend)">
+                {{ memberInitials(friend) }}
+                <span class="absolute -bottom-0.5 -right-0.5 size-3 rounded-full border-2 border-zinc-800" [ngClass]="{
+                  'bg-emerald-400': friend.status === 'online',
+                  'bg-amber-400': friend.status === 'idle',
+                  'bg-zinc-500': friend.status === 'offline'
+                }"></span>
+              </span>
+              <span class="min-w-0 flex-1">
+                <span class="block truncate text-sm font-bold leading-4 text-white">{{ friend.name }}</span>
+                <span class="block truncate text-xs font-medium leading-4 text-zinc-500">{{ friend.username }}</span>
+              </span>
+              <button class="h-8 cursor-pointer rounded-md bg-zinc-700 px-4 text-sm font-bold text-white transition hover:bg-zinc-600" type="button" (click)="inviteFriend(friend.id)">Invite</button>
+            </div>
+          } @empty {
+            <p class="rounded-lg border border-white/10 bg-white/5 px-4 py-6 text-center text-sm font-semibold text-zinc-400">No friends match that search.</p>
+          }
+        </section>
+
+        <footer class="border-t border-white/10 px-6 pb-5 pt-6">
+          <h3 class="text-sm font-black text-white">Or, send a server invite link to a friend</h3>
+          <div class="mt-3 flex h-10 overflow-hidden rounded-md border border-white/10 bg-zinc-900 focus-within:border-indigo-500 focus-within:ring-1 focus-within:ring-indigo-500">
+            <input class="min-w-0 flex-1 bg-transparent px-3 text-sm font-medium text-zinc-100 outline-none" readonly [value]="serverInviteLink" aria-label="Server invite link" />
+            <button class="m-1 cursor-pointer rounded bg-indigo-500 px-5 text-sm font-bold text-white transition hover:bg-indigo-700" type="button" (click)="copyServerInviteLink()">
+              {{ inviteLinkCopied() ? 'Copied' : 'Copy' }}
+            </button>
+          </div>
+          <p class="mt-4 text-xs font-medium text-zinc-500">
+            Your invite link expires in 30 days.
+            <button class="cursor-pointer text-sky-400 hover:underline" type="button">Edit invite link.</button>
+          </p>
+        </footer>
+      </section>
+    </div>
+  }
+
+  <!-- Create-server modal uses a step signal to render one panel at a time. -->
+  @if (createServerModalVisible()) {
+    <div class="modal-backdrop absolute inset-0 z-50 grid cursor-pointer place-items-center overflow-y-auto bg-black/75 px-4 py-6" (click)="closeCreateServerModal()">
+      <section class="create-server-modal-panel flex w-full max-w-[444px] cursor-default flex-col overflow-hidden rounded-xl border border-white/10 bg-zinc-800 shadow-2xl shadow-black/70" [ngClass]="{
+        'h-[560px] max-h-[calc(100dvh-48px)]': createServerStep() === 'template',
+        'h-[356px] max-h-[calc(100dvh-48px)]': createServerStep() === 'audience',
+        'h-[402px] max-h-[calc(100dvh-48px)]': createServerStep() === 'customize'
+      }" role="dialog" aria-modal="true" [attr.aria-label]="createServerStep() === 'template' ? 'Create Your Server' : createServerStep() === 'audience' ? 'Tell Us More About Your Server' : 'Customize Your Server'" (click)="$event.stopPropagation()">
+        @if (createServerStep() === 'template') {
+          <!-- Step 1: choose a server template. -->
+          <div class="create-server-step flex min-h-0 flex-1 flex-col overflow-hidden">
+            <header class="relative px-6 pb-4 pt-5 text-center">
+              <h2 class="text-2xl font-black leading-tight text-white">Create Your Server</h2>
+              <p class="mx-auto mt-2 max-w-[360px] text-sm font-medium leading-5 text-zinc-100">
+                Your server is where you and your friends hang out. Make yours and start talking.
+              </p>
+              <button class="absolute right-3 top-3 grid size-9 cursor-pointer place-items-center rounded text-zinc-400 transition hover:bg-white/10 hover:text-white" (click)="closeCreateServerModal()" aria-label="Close create server menu">
+                <svg lucideX class="size-5" aria-hidden="true"></svg>
+              </button>
+            </header>
+
+            <div class="min-h-0 flex-1 overflow-y-auto px-6 pb-5">
+              <div class="grid gap-2">
+                <button class="flex h-14 cursor-pointer items-center gap-4 rounded-lg border border-white/10 bg-white/5 px-4 text-left text-sm font-bold text-white transition hover:bg-white/10" (click)="openCreateServerAudienceStep('create-my-own')">
+                  <span class="grid size-5 place-items-center rounded bg-emerald-400 text-zinc-950">
+                    <svg lucideSparkles class="size-3.5" aria-hidden="true"></svg>
+                  </span>
+                  <span class="min-w-0 flex-1 truncate">Create My Own</span>
+                  <svg lucideChevronRight class="size-5 text-zinc-500" aria-hidden="true"></svg>
+                </button>
+
+                <p class="mt-3 text-xs font-black uppercase tracking-wide text-zinc-100">Start from a template</p>
+
+                <button class="flex h-14 cursor-pointer items-center gap-4 rounded-lg border border-white/10 bg-white/5 px-4 text-left text-sm font-bold text-white transition hover:bg-white/10" (click)="openCreateServerAudienceStep('gaming')">
+                  <span class="grid size-5 place-items-center rounded bg-indigo-500 text-white">
+                    <svg lucideGamepad2 class="size-3.5" aria-hidden="true"></svg>
+                  </span>
+                  <span class="min-w-0 flex-1 truncate">Gaming</span>
+                  <svg lucideChevronRight class="size-5 text-zinc-500" aria-hidden="true"></svg>
+                </button>
+
+                <button class="flex h-14 cursor-pointer items-center gap-4 rounded-lg border border-white/10 bg-white/5 px-4 text-left text-sm font-bold text-white transition hover:bg-white/10" (click)="openCreateServerAudienceStep('friends')">
+                  <span class="grid size-5 place-items-center rounded bg-pink-500 text-white">
+                    <svg lucideUsers class="size-3.5" aria-hidden="true"></svg>
+                  </span>
+                  <span class="min-w-0 flex-1 truncate">Friends</span>
+                  <svg lucideChevronRight class="size-5 text-zinc-500" aria-hidden="true"></svg>
+                </button>
+
+                <button class="flex h-14 cursor-pointer items-center gap-4 rounded-lg border border-white/10 bg-white/5 px-4 text-left text-sm font-bold text-white transition hover:bg-white/10" (click)="openCreateServerAudienceStep('study-group')">
+                  <span class="grid size-5 place-items-center rounded bg-amber-400 text-zinc-950">
+                    <svg lucideUsers class="size-3.5" aria-hidden="true"></svg>
+                  </span>
+                  <span class="min-w-0 flex-1 truncate">Study Group</span>
+                  <svg lucideChevronRight class="size-5 text-zinc-500" aria-hidden="true"></svg>
+                </button>
+
+                <button class="flex h-14 cursor-pointer items-center gap-4 rounded-lg border border-white/10 bg-white/5 px-4 text-left text-sm font-bold text-white transition hover:bg-white/10" (click)="openCreateServerAudienceStep('school-club')">
+                  <span class="grid size-5 place-items-center rounded bg-violet-500 text-white">
+                    <svg lucideShield class="size-3.5" aria-hidden="true"></svg>
+                  </span>
+                  <span class="min-w-0 flex-1 truncate">School Club</span>
+                  <svg lucideChevronRight class="size-5 text-zinc-500" aria-hidden="true"></svg>
+                </button>
+
+                <button class="flex h-14 cursor-pointer items-center gap-4 rounded-lg border border-white/10 bg-white/5 px-4 text-left text-sm font-bold text-white transition hover:bg-white/10" (click)="openCreateServerAudienceStep('artists-creators')">
+                  <span class="grid size-5 place-items-center rounded bg-fuchsia-500 text-white">
+                    <svg lucideSparkles class="size-3.5" aria-hidden="true"></svg>
+                  </span>
+                  <span class="min-w-0 flex-1 truncate">Artists & Creators</span>
+                  <svg lucideChevronRight class="size-5 text-zinc-500" aria-hidden="true"></svg>
+                </button>
+
+                <button class="flex h-14 cursor-pointer items-center gap-4 rounded-lg border border-white/10 bg-white/5 px-4 text-left text-sm font-bold text-white transition hover:bg-white/10" (click)="openCreateServerAudienceStep('local-community')">
+                  <span class="grid size-5 place-items-center rounded bg-sky-500 text-white">
+                    <svg lucideCompass class="size-3.5" aria-hidden="true"></svg>
+                  </span>
+                  <span class="min-w-0 flex-1 truncate">Local Community</span>
+                  <svg lucideChevronRight class="size-5 text-zinc-500" aria-hidden="true"></svg>
+                </button>
+              </div>
+            </div>
+
+            <footer class="px-6 pb-4 pt-3 text-center">
+              <h3 class="text-xl font-black text-white">Have an invite already?</h3>
+              <button class="mt-3 h-10 w-full cursor-pointer rounded-lg bg-white/10 px-4 text-sm font-bold text-white transition hover:bg-white/15">
+                Join a Server
+              </button>
+            </footer>
+          </div>
+        } @else if (createServerStep() === 'audience') {
+          <!-- Step 2: simple audience choice before customization. -->
+          <div class="create-server-step flex min-h-0 flex-1 flex-col overflow-hidden">
+            <header class="relative px-4 pb-5 pt-4 text-center">
+              <h2 class="text-2xl font-black leading-tight text-white">Tell Us More About Your Server</h2>
+              <p class="mx-auto mt-2 max-w-[400px] text-sm font-medium leading-5 text-zinc-100">
+                In order to help you with your setup, is your new server for just a few friends or a larger community?
+              </p>
+              <button class="absolute right-3 top-3 grid size-9 cursor-pointer place-items-center rounded text-zinc-400 transition hover:bg-white/10 hover:text-white" (click)="closeCreateServerModal()" aria-label="Close create server menu">
+                <svg lucideX class="size-5" aria-hidden="true"></svg>
+              </button>
+            </header>
+
+            <div class="grid gap-2 px-3">
+              <button class="flex h-14 cursor-pointer items-center gap-4 rounded-lg border border-white/10 bg-white/5 px-4 text-left text-sm font-bold text-white transition hover:bg-white/10" (click)="openCreateServerCustomizeStep()">
+                <span class="grid size-5 place-items-center rounded-full bg-emerald-400 text-zinc-950">
+                  <svg lucideCompass class="size-3.5" aria-hidden="true"></svg>
+                </span>
+                <span class="min-w-0 flex-1 truncate">For a club or community</span>
+                <svg lucideChevronRight class="size-5 text-zinc-500" aria-hidden="true"></svg>
+              </button>
+
+              <button class="flex h-14 cursor-pointer items-center gap-4 rounded-lg border border-white/10 bg-white/5 px-4 text-left text-sm font-bold text-white transition hover:bg-white/10" (click)="openCreateServerCustomizeStep()">
+                <span class="grid size-5 place-items-center rounded bg-pink-500 text-white">
+                  <svg lucideUsers class="size-3.5" aria-hidden="true"></svg>
+                </span>
+                <span class="min-w-0 flex-1 truncate">For me and my friends</span>
+                <svg lucideChevronRight class="size-5 text-zinc-500" aria-hidden="true"></svg>
+              </button>
+            </div>
+
+            <p class="mt-5 text-center text-xs font-semibold text-zinc-100">
+              Not sure? You can <button class="cursor-pointer text-sky-400 hover:underline" (click)="openCreateServerCustomizeStep()">skip this question</button> for now.
+            </p>
+
+            <footer class="mt-auto flex items-center justify-start px-5 pb-5">
+              <button class="cursor-pointer text-sm font-bold text-white hover:underline" (click)="backCreateServerStep()">Back</button>
+            </footer>
+          </div>
+        } @else {
+          <!-- Step 3: customize name and optional uploaded icon. -->
+          <div class="create-server-step flex min-h-0 flex-1 flex-col overflow-hidden">
+            <header class="relative px-6 pb-5 pt-4 text-center">
+              <h2 class="text-2xl font-black leading-tight text-white">Customize Your Server</h2>
+              <p class="mx-auto mt-2 max-w-[384px] text-sm font-medium leading-5 text-zinc-100">
+                Give your new server a personality with a name and an icon. You can always change it later.
+              </p>
+              <button class="absolute right-3 top-3 grid size-9 cursor-pointer place-items-center rounded text-zinc-400 transition hover:bg-white/10 hover:text-white" (click)="closeCreateServerModal()" aria-label="Close create server menu">
+                <svg lucideX class="size-5" aria-hidden="true"></svg>
+              </button>
+            </header>
+
+            <div class="px-3 pb-4">
+              <label class="relative mx-auto grid size-20 cursor-pointer place-items-center overflow-hidden rounded-full border-2 border-dashed border-zinc-400 text-center text-zinc-300 transition hover:border-zinc-200 hover:text-white" aria-label="Upload server icon">
+                <input class="sr-only" type="file" accept="image/*" (change)="uploadCreateServerIcon($event)" />
+                @if (createServerIconDataUrl(); as iconDataUrl) {
+                  <img class="absolute inset-0 size-full object-cover" [src]="iconDataUrl" alt="New server icon preview" />
+                  <span class="absolute inset-0 bg-black/20"></span>
+                }
+                <span class="absolute -right-1 -top-1 grid size-6 place-items-center rounded-full bg-indigo-500 text-white">
+                  <svg lucidePlus class="size-4" aria-hidden="true"></svg>
+                </span>
+                <span class="relative grid gap-1 justify-items-center text-[10px] font-black uppercase leading-none" [class.text-white]="createServerIconDataUrl()">
+                  <svg lucideCamera class="size-5" aria-hidden="true"></svg>
+                  @if (createServerIconDataUrl()) {
+                    Change
+                  } @else {
+                    Upload
+                  }
+                </span>
+              </label>
+
+              <label class="mt-5 block text-sm font-black text-white" for="new-server-name">Server Name <span class="text-rose-400">*</span></label>
+              <input id="new-server-name" class="mt-2 h-10 w-full rounded-lg border border-indigo-500 bg-zinc-800 px-3 text-sm text-white outline-none ring-2 ring-indigo-500/80 placeholder:text-zinc-500" [value]="createServerName()" (input)="updateCreateServerName($event)" />
+
+              <p class="mt-4 text-xs font-medium text-zinc-400">
+                By creating a server, you agree to Discord's
+                <button class="cursor-pointer font-bold text-sky-400 hover:underline">Community Guidelines</button>.
+              </p>
+            </div>
+
+            <footer class="mt-auto flex items-center justify-between px-3 pb-4 pt-2">
+              <button class="cursor-pointer text-sm font-bold text-white hover:underline" (click)="backCreateServerStep()">Back</button>
+              <button class="h-10 cursor-pointer rounded-lg bg-indigo-500 px-7 text-sm font-bold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50" [disabled]="!canCreateServer()" (click)="finishCreateServerSetup()">
+                Create
+              </button>
+            </footer>
+          </div>
+        }
+      </section>
+    </div>
+  }
+
+  <!-- Status modal edits the custom thought bubble text. -->
+  @if (statusModalVisible()) {
+    <div class="modal-backdrop absolute inset-0 z-[160] grid cursor-pointer place-items-center overflow-y-auto bg-black/75 px-4 py-6" (click)="closeStatusModal()">
+      <section class="create-server-modal-panel w-full max-w-[480px] cursor-default rounded-xl border border-white/10 bg-zinc-800 p-6 shadow-2xl shadow-black/70" role="dialog" aria-modal="true" aria-label="Set your status" (click)="$event.stopPropagation()">
+        <header class="flex items-start justify-between gap-4">
+          <h2 class="text-xl font-black text-white">Set your status</h2>
+          <button class="grid size-9 cursor-pointer place-items-center rounded text-zinc-400 transition hover:bg-white/10 hover:text-white" type="button" (click)="closeStatusModal()" aria-label="Close set status modal">
+            <svg lucideX class="size-5" aria-hidden="true"></svg>
+          </button>
+        </header>
+
+        <!-- Preview updates live from statusPreviewText(). -->
+        <section class="mx-auto mt-7 w-full max-w-[302px] overflow-hidden rounded-lg bg-zinc-800 shadow-2xl shadow-black/30 ring-1 ring-white/10" aria-label="Status preview">
+          <div class="relative h-[105px] rounded-t-lg bg-gradient-to-br from-indigo-500 via-indigo-500 to-violet-500">
+            <div class="absolute left-[108px] top-[99px] z-[2]">
+              <span class="absolute left-2 top-[-6px] -z-10 size-5 rounded-full bg-zinc-800" aria-hidden="true"></span>
+              <span class="absolute -left-1 top-[-18px] size-2.5 rounded-full bg-zinc-800" aria-hidden="true"></span>
+              <div class="flex min-h-[34px] max-w-[184px] items-center gap-1 rounded-[17px] bg-zinc-800 px-3 py-2 text-left text-xs font-medium italic leading-4 text-zinc-400 shadow-lg shadow-black/30">
+                <span class="grid size-4 shrink-0 place-items-center rounded-full bg-zinc-500 text-zinc-800">
+                  <svg lucidePlus class="size-3" aria-hidden="true"></svg>
+                </span>
+                <span class="min-w-0 whitespace-normal break-words">{{ statusPreviewText() }}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="relative px-4 pb-5">
+            <div class="absolute -top-[50px] left-3">
+              <div class="relative grid size-[92px] place-items-center rounded-full border-[6px] border-zinc-800 bg-indigo-500 text-white">
+                <svg lucideGamepad2 class="size-12" aria-hidden="true"></svg>
+                <span class="absolute bottom-1 right-1 grid size-5 place-items-center rounded-full border-4 border-zinc-800 text-[10px] font-black leading-none text-zinc-800" [ngClass]="presenceDotClass(currentPresence())">{{ presenceIcon(currentPresence()) }}</span>
+              </div>
+            </div>
+
+            <div class="pt-12">
+              <h3 class="truncate text-lg font-black leading-5 text-white">{{ footerUserName() }}</h3>
+              <p class="mt-0.5 truncate text-sm font-medium text-white">{{ footerUserTag() }}</p>
+            </div>
+          </div>
+        </section>
+
+        <label class="mt-8 block text-sm font-black text-white" for="custom-status">Status</label>
+        <div class="mt-2 flex h-12 items-center gap-3 rounded-md border border-indigo-500 bg-zinc-800 px-3 ring-1 ring-indigo-500/70">
+          <svg lucideSmile class="size-5 shrink-0 text-zinc-400" aria-hidden="true"></svg>
+          <input id="custom-status" class="min-w-0 flex-1 bg-transparent text-sm text-zinc-100 outline-none placeholder:text-zinc-500" [value]="statusDraft()" (input)="updateStatusDraft($event)" [placeholder]="thoughtBubblePrompt()" />
+          @if (statusDraft()) {
+            <button class="grid size-7 cursor-pointer place-items-center rounded-full text-zinc-400 transition hover:bg-white/10 hover:text-white" type="button" (click)="clearStatusDraft()" aria-label="Clear status text">
+              <svg lucideX class="size-4" aria-hidden="true"></svg>
+            </button>
+          }
+        </div>
+
+        <footer class="mt-11 flex items-center justify-between gap-4">
+          <button class="flex cursor-pointer items-center gap-2 text-sm font-bold text-white transition hover:underline" type="button">
+            <span>Clear tomorrow at 7:04 PM</span>
+            <svg lucideChevronDown class="size-4" aria-hidden="true"></svg>
+          </button>
+          <button class="h-10 cursor-pointer rounded-lg bg-indigo-500 px-7 text-sm font-bold text-white transition hover:bg-indigo-700" type="button" (click)="saveCustomStatus()">Save</button>
+        </footer>
+      </section>
+    </div>
+  }
+
+  <!-- Download modal is visual-only for now, matching Discord's menu. -->
+  @if (downloadModalVisible()) {
+    <div class="absolute inset-0 z-50 grid cursor-pointer place-items-center overflow-y-auto bg-black/70 px-4 py-6" (click)="closeDownloadModal()">
+      <section class="w-full max-w-[480px] cursor-default rounded-xl border border-white/10 bg-zinc-800 p-5 shadow-2xl shadow-black/60" role="dialog" aria-modal="true" aria-label="Download App" (click)="$event.stopPropagation()">
+        <header class="mb-6 flex items-center justify-between gap-4">
+          <h2 class="text-xl font-bold">Download App</h2>
+          <button class="grid size-9 cursor-pointer place-items-center rounded text-zinc-400 transition hover:bg-white/10 hover:text-white" (click)="closeDownloadModal()" aria-label="Close download menu">
+            <svg lucideX class="size-5" aria-hidden="true"></svg>
+          </button>
+        </header>
+
+        <p class="mb-4 text-sm font-medium text-zinc-400">Get Discord at Home</p>
+
+        <div class="grid gap-3 sm:grid-cols-3">
+          <article class="rounded-lg border border-white/10 bg-white/5 p-3 text-center">
+            <div class="mx-auto grid size-20 place-items-center rounded-full bg-zinc-300 text-zinc-900">
+              <span class="text-center text-lg font-semibold leading-none">mac<br /><span class="text-3xl">OS</span></span>
+            </div>
+            <h3 class="mt-3 text-lg font-bold">MacOS</h3>
+            <button class="mt-2 w-full cursor-pointer rounded bg-indigo-500 px-3 py-2 text-xs font-bold text-white transition hover:bg-indigo-700">Download</button>
+          </article>
+
+          <article class="rounded-lg border border-white/10 bg-white/5 p-3 text-center">
+            <div class="mx-auto grid size-20 grid-cols-2 gap-1 p-2">
+              <span class="bg-zinc-300"></span>
+              <span class="bg-zinc-300"></span>
+              <span class="bg-zinc-300"></span>
+              <span class="bg-zinc-300"></span>
+            </div>
+            <h3 class="mt-3 text-lg font-bold">Windows</h3>
+            <button class="mt-2 w-full cursor-pointer rounded bg-indigo-500 px-3 py-2 text-xs font-bold text-white transition hover:bg-indigo-700">Download</button>
+          </article>
+
+          <article class="rounded-lg border border-white/10 bg-white/5 p-3 text-center">
+            <div class="mx-auto grid size-20 place-items-center text-5xl text-zinc-300">
+              Tux
+            </div>
+            <h3 class="mt-3 text-lg font-bold">Linux</h3>
+            <button class="mt-2 flex w-full cursor-pointer items-center justify-center gap-1 rounded bg-indigo-500 px-3 py-2 text-xs font-bold text-white transition hover:bg-indigo-700">
+              <span>Download</span>
+              <svg lucideChevronDown class="size-3.5" aria-hidden="true"></svg>
+            </button>
+          </article>
+        </div>
+
+        <p class="mb-4 mt-8 text-sm font-medium text-zinc-400">Or on the go</p>
+
+        <div class="grid gap-3 sm:grid-cols-2">
+          <article class="rounded-lg border border-indigo-400 bg-indigo-950 p-3 text-center">
+            <svg lucideApple class="mx-auto size-20 fill-indigo-400 text-indigo-400" aria-hidden="true"></svg>
+            <h3 class="mt-3 text-lg font-bold">Apple iOS</h3>
+            <button class="mt-2 w-full cursor-pointer rounded bg-indigo-500 px-3 py-2 text-xs font-bold text-white transition hover:bg-indigo-700">Download</button>
+          </article>
+
+          <article class="rounded-lg border border-white/10 bg-white/5 p-3 text-center">
+            <div class="mx-auto flex size-20 flex-col items-center justify-end">
+              <div class="relative h-10 w-20 rounded-t-full bg-zinc-300">
+                <span class="absolute -top-4 left-5 h-5 w-0.5 -rotate-[25deg] rounded-full bg-zinc-300"></span>
+                <span class="absolute -top-4 right-5 h-5 w-0.5 rotate-[25deg] rounded-full bg-zinc-300"></span>
+                <span class="absolute bottom-4 left-5 size-1.5 rounded-full bg-zinc-800"></span>
+                <span class="absolute bottom-4 right-5 size-1.5 rounded-full bg-zinc-800"></span>
+              </div>
+            </div>
+            <h3 class="mt-3 text-lg font-bold">Android</h3>
+            <button class="mt-2 w-full cursor-pointer rounded bg-indigo-500 px-3 py-2 text-xs font-bold text-white transition hover:bg-indigo-700">Download</button>
+          </article>
+        </div>
+
+        <p class="mt-6 text-xs font-medium text-zinc-100">
+          Want some of that fresh off-the-vine Discord?
+          <button class="cursor-pointer text-sky-400 hover:underline">Get the public test build.</button>
+        </p>
+      </section>
+    </div>
+  }
+
+  }
+</main>
+}

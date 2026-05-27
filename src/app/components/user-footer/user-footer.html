@@ -1,0 +1,96 @@
+<footer class="hidden border-r border-zinc-800 bg-zinc-950 p-3 md:col-span-2 md:row-start-2 md:block" [ngClass]="voiceConnected() ? 'h-[158px]' : 'h-20'">
+  <div class="flex h-full flex-col justify-end">
+    <div class="relative">
+      @if (selectedProfileMember(); as profile) {
+        @if (profilePopoverSource() === 'footer') {
+          <!-- Full-screen invisible layer closes the popover when clicking outside. -->
+          <div class="fixed inset-0 z-[100]" (pointerdown)="profileClosed.emit()"></div>
+          <app-profile-popover class="absolute bottom-[calc(100%+8px)] left-0 z-[110] block" [profile]="profile" variant="footer" [presence]="currentPresence()" [thoughtText]="thoughtBubbleText()" [customThought]="hasCustomStatus()" (presenceSelected)="presenceSelected.emit($event)" (thoughtClicked)="statusModalOpened.emit()" (thoughtDeleted)="customStatusDeleted.emit()" (switchAccountsClicked)="logoutClicked.emit()"></app-profile-popover>
+        }
+      }
+
+      <div class="overflow-hidden rounded-lg bg-zinc-800 shadow-lg shadow-black/20">
+        @if (voiceConnected()) {
+          <!-- Voice connected panel appears above the user controls. -->
+          <section class="border-b border-zinc-700 p-2" aria-label="Voice connection status">
+            <div class="flex items-center gap-2">
+              <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-emerald-500/10 text-emerald-400">
+                <svg lucideVolume2 class="size-4" aria-hidden="true"></svg>
+              </span>
+              <div class="min-w-0 flex-1">
+                <p class="truncate text-sm font-bold leading-4 text-emerald-400">Voice Connected</p>
+                <p class="truncate text-xs leading-4 text-zinc-400">{{ voiceConnectionLabel() }}</p>
+              </div>
+              <button class="grid size-8 cursor-pointer place-items-center rounded text-zinc-400 transition hover:bg-white/10 hover:text-white" title="Connection Info" aria-label="Connection Info">
+                <svg lucideSparkles class="size-4" aria-hidden="true"></svg>
+              </button>
+              <button class="grid size-8 cursor-pointer place-items-center rounded text-zinc-400 transition hover:bg-white/10 hover:text-white" (click)="voiceLeft.emit()" title="Disconnect" aria-label="Disconnect from voice">
+                <svg lucidePhone class="size-4" aria-hidden="true"></svg>
+              </button>
+            </div>
+
+            <div class="mt-2 grid grid-cols-4 gap-2">
+              <button class="grid h-8 cursor-pointer place-items-center rounded-md bg-zinc-800 text-zinc-400 transition hover:bg-white/10 hover:text-white" aria-label="Turn on camera">
+                <svg lucideVideo class="size-4" aria-hidden="true"></svg>
+              </button>
+              <button class="grid h-8 cursor-pointer place-items-center rounded-md bg-zinc-800 text-zinc-100 transition hover:bg-white/10" aria-label="Share screen">
+                <svg lucideCamera class="size-4" aria-hidden="true"></svg>
+              </button>
+              <button class="grid h-8 cursor-pointer place-items-center rounded-md bg-zinc-800 text-zinc-100 transition hover:bg-white/10" aria-label="Start activity">
+                <svg lucideSparkles class="size-4" aria-hidden="true"></svg>
+              </button>
+              <button class="grid h-8 cursor-pointer place-items-center rounded-md bg-zinc-800 text-zinc-100 transition hover:bg-white/10" aria-label="Soundboard">
+                <svg lucideBell class="size-4" aria-hidden="true"></svg>
+              </button>
+            </div>
+          </section>
+        }
+
+        <div class="flex h-14 items-center gap-2 px-2">
+          <!-- This button opens the current user's profile popover. -->
+          <button class="group flex h-10 min-w-0 flex-1 cursor-pointer items-center gap-2 overflow-hidden rounded-md px-2 text-left transition hover:bg-zinc-700 data-[active=true]:bg-zinc-700" [attr.data-active]="selectedProfileMemberId() === user().id" (click)="currentUserProfileToggled.emit(user().id)" aria-label="Open user profile menu">
+            <span class="relative grid size-9 shrink-0 place-items-center rounded-full bg-indigo-500 text-white">
+              <svg lucideGamepad2 class="size-4" aria-hidden="true"></svg>
+              <span class="absolute -bottom-0.5 -right-0.5 grid size-3.5 place-items-center rounded-full border-2 border-zinc-800 text-[8px] font-black leading-none text-zinc-800" [ngClass]="presenceDotClass(currentPresence())">{{ presenceIcon(currentPresence()) }}</span>
+            </span>
+            <span class="relative min-w-0 flex-1 overflow-hidden">
+              <span class="block truncate text-sm font-semibold leading-4 text-white">{{ footerUserName() }}</span>
+              <span class="relative block h-4 overflow-hidden text-xs font-medium leading-4">
+                <span class="absolute inset-x-0 top-0 truncate transition-transform duration-200 ease-out group-hover:-translate-y-full" [ngClass]="hasCustomStatus() ? 'text-zinc-400' : currentPresence() === 'online' ? 'text-emerald-300' : currentPresence() === 'idle' ? 'text-amber-300' : currentPresence() === 'dnd' ? 'text-rose-300' : 'text-zinc-400'">{{ footerStatusText() }}</span>
+                <span class="absolute inset-x-0 top-full truncate text-zinc-400 transition-transform duration-200 ease-out group-hover:-translate-y-full">{{ footerUserTag() }}</span>
+              </span>
+            </span>
+          </button>
+
+          <div class="flex h-8 shrink-0 items-center gap-1">
+            <!-- Split button: icon half toggles mute, arrow half is the options affordance. -->
+            <div class="flex h-8 overflow-hidden rounded-md bg-zinc-800" [class.gap-px]="isMuted()" [ngClass]="isMuted() ? 'text-rose-300' : 'text-zinc-400'">
+              <button class="grid size-8 cursor-pointer place-items-center transition" [ngClass]="isMuted() ? 'bg-rose-500/15 hover:bg-rose-500/25 hover:text-rose-200' : 'hover:bg-white/10 hover:text-white'" [attr.aria-pressed]="isMuted()" (mouseenter)="showTooltip($event, isMuted() ? 'Unmute' : 'Mute')" (focus)="showTooltip($event, isMuted() ? 'Unmute' : 'Mute')" (mouseleave)="tooltipHidden.emit()" (blur)="tooltipHidden.emit()" (click)="muteToggled.emit()" [attr.title]="isMuted() ? 'Unmute' : 'Mute'" [attr.aria-label]="isMuted() ? 'Unmute' : 'Mute'">
+                @if (isMuted()) {
+                  <svg lucideMicOff class="size-3.5" aria-hidden="true"></svg>
+                } @else {
+                  <svg lucideMic class="size-3.5" aria-hidden="true"></svg>
+                }
+              </button>
+              <button class="grid w-6 cursor-pointer place-items-center transition" [ngClass]="isMuted() ? 'bg-rose-500/15 hover:bg-rose-500/25 hover:text-rose-200' : 'hover:bg-white/10 hover:text-white'" (mouseenter)="showTooltip($event, 'Mute Options')" (focus)="showTooltip($event, 'Mute Options')" (mouseleave)="tooltipHidden.emit()" (blur)="tooltipHidden.emit()" title="Mute Options" aria-label="Mute Options">
+                <svg lucideChevronDown class="size-3" aria-hidden="true"></svg>
+              </button>
+            </div>
+            <!-- Deafening also mutes, which is handled in App.toggleDeafen(). -->
+            <div class="flex h-8 overflow-hidden rounded-md bg-zinc-800" [class.gap-px]="isDeafened()" [ngClass]="isDeafened() ? 'text-rose-300' : 'text-zinc-400'">
+              <button class="grid size-8 cursor-pointer place-items-center transition" [ngClass]="isDeafened() ? 'bg-rose-500/15 hover:bg-rose-500/25 hover:text-rose-200' : 'hover:bg-white/10 hover:text-white'" [attr.aria-pressed]="isDeafened()" (mouseenter)="showTooltip($event, isDeafened() ? 'Undeafen' : 'Deafen')" (focus)="showTooltip($event, isDeafened() ? 'Undeafen' : 'Deafen')" (mouseleave)="tooltipHidden.emit()" (blur)="tooltipHidden.emit()" (click)="deafenToggled.emit()" [attr.title]="isDeafened() ? 'Undeafen' : 'Deafen'" [attr.aria-label]="isDeafened() ? 'Undeafen' : 'Deafen'">
+                <svg lucideHeadphones class="size-3.5" aria-hidden="true"></svg>
+              </button>
+              <button class="grid w-6 cursor-pointer place-items-center transition" [ngClass]="isDeafened() ? 'bg-rose-500/15 hover:bg-rose-500/25 hover:text-rose-200' : 'hover:bg-white/10 hover:text-white'" (mouseenter)="showTooltip($event, 'Deafen Options')" (focus)="showTooltip($event, 'Deafen Options')" (mouseleave)="tooltipHidden.emit()" (blur)="tooltipHidden.emit()" title="Deafen Options" aria-label="Deafen Options">
+                <svg lucideChevronDown class="size-3" aria-hidden="true"></svg>
+              </button>
+            </div>
+            <button class="grid size-8 cursor-pointer place-items-center rounded-md text-zinc-400 transition hover:text-white" (mouseenter)="showTooltip($event, 'User Settings')" (focus)="showTooltip($event, 'User Settings')" (mouseleave)="tooltipHidden.emit()" (blur)="tooltipHidden.emit()" (click)="userSettingsOpened.emit()" title="User Settings" aria-label="User Settings">
+              <svg lucideSettings class="size-5" aria-hidden="true"></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</footer>

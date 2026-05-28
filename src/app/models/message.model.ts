@@ -12,6 +12,7 @@ export interface ChatMessage {
   time: string;
   text: string;
   reactions?: MessageReaction[];
+  authorAvatarDataUrl?: string | null;
 }
 
 // DirectMessage is used for one-on-one DM threads.
@@ -23,6 +24,7 @@ export interface DirectMessage {
   text: string;
   mine: boolean;
   reactions?: MessageReaction[];
+  authorAvatarDataUrl?: string | null;
 }
 
 export interface DirectConversationMessages {

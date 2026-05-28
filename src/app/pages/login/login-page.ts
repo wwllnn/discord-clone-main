@@ -24,4 +24,10 @@ export class LoginPage {
       passwordInput.focus();
     }
   }
+
+  protected quickLogin(email: string) {
+    this.auth.login(email, 'password', () => {
+      this.router.navigateByUrl('/channels/gaming/general');
+    });
+  }
 }

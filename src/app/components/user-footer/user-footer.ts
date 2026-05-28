@@ -60,6 +60,7 @@ export class UserFooter {
   readonly footerStatusText = input('Online');
   readonly thoughtBubbleText = input('Favorite anime lately?');
   readonly hasCustomStatus = input(false);
+  readonly avatarDataUrl = input<string | null>(null);
 
   // Outputs report user intent; App still owns the actual state changes.
   readonly profileClosed = output<void>();
@@ -74,6 +75,7 @@ export class UserFooter {
   readonly userSettingsOpened = output<void>();
   readonly tooltipShown = output<{ event: Event; label: string; placement: FooterTooltipPlacement }>();
   readonly tooltipHidden = output<void>();
+  readonly avatarUploaded = output<string | null>();
 
   readonly footerUserName = computed(() => {
     return this.user().name.split(/\s+/)[0]?.toLowerCase() ?? '';

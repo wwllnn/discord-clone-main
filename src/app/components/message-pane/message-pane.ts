@@ -149,6 +149,23 @@ export class MessagePane {
 
       this.messagePaneReady.set(true);
     });
+
+    // Scroll to bottom when a new message arrives (from another user via SignalR),
+    // but only if the user is already near the bottom of the scroll area.
+    effect(() => {
+      const mode = this.mode();
+      const count = mode === 'server' ? this.messages().length : this.directMessages().length;
+
+      untracked(() => {
+        if (!this.messagePaneReady() || count === 0) return;
+        const scrollArea = this.messageScrollArea()?.nativeElement;
+        if (!scrollArea) return;
+        const distanceFromBottom = scrollArea.scrollHeight - scrollArea.scrollTop - scrollArea.clientHeight;
+        if (distanceFromBottom <= 150) {
+          this.scrollMessagesToBottom('smooth');
+        }
+      });
+    });
   }
 
   sendMessage(textarea: HTMLTextAreaElement) {

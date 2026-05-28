@@ -12,4 +12,5 @@ export interface MemberItem {
   memberSince: string;
   mutualServers: number;
   mutualFriends: number;
+  isOwner?: boolean;
 }

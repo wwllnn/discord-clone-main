@@ -4,6 +4,8 @@ import { AuthUser } from '../models/auth.model';
 import { DirectConversationMessages, DirectMessage } from '../models/message.model';
 import { DirectMessageRepository } from '../repositories/direct-message.repository';
 import { apiBaseUrl } from './api-url';
+import { ChatHubService } from './chat-hub';
+import { Auth } from './auth';
 
 @Injectable({
   providedIn: 'root',
@@ -12,6 +14,8 @@ export class DirectMessageService {
   // Direct messages are separate from server/channel messages.
   private readonly repository = inject(DirectMessageRepository);
   private readonly http = inject(HttpClient);
+  private readonly chatHub = inject(ChatHubService);
+  private readonly auth = inject(Auth);
   private readonly messageState = signal<DirectMessage[]>(this.repository.loadMessages());
   private readonly conversationIdByUserId = signal<Record<string, number>>({});
   private nextMessageId = this.nextId(this.messageState());
@@ -20,8 +24,18 @@ export class DirectMessageService {
   private readonly pageSize = 30;
   private readonly fullyLoadedUserIds = new Set<string>();
   private readonly loadingOlderUserIds = new Set<string>();
+  private currentConversationId: number | null = null;
 
   readonly messages = this.messageState.asReadonly();
+
+  constructor() {
+    this.chatHub.directMessage$.subscribe((message) => {
+      const currentUserId = this.auth.currentUser()?.id;
+      // Skip messages we sent — the HTTP response already handled them.
+      if (message.authorId === currentUserId) return;
+      this.upsertMessage({ ...message, mine: false });
+    });
+  }
 
   messagesForUser(otherUserId: string | null) {
     // No selected user means there is no DM thread to show.
@@ -114,6 +128,15 @@ export class DirectMessageService {
         this.replaceConversationMessages(response.conversationId, response.messages);
         this.nextMessageId = this.nextId(this.messageState());
         this.updateFullyLoadedState(otherUserId, response.messages.length);
+
+        if (this.currentConversationId !== response.conversationId) {
+          if (this.currentConversationId !== null) {
+            this.chatHub.leaveConversation(this.currentConversationId);
+          }
+          this.currentConversationId = response.conversationId;
+          this.chatHub.joinConversation(response.conversationId);
+        }
+
         afterLoad?.();
       },
       error: () => afterLoad?.(),
@@ -163,10 +186,15 @@ export class DirectMessageService {
   }
 
   private replaceTemporaryMessage(temporaryMessageId: number, savedMessage: DirectMessage) {
+    const seen = new Set<number>();
     this.saveMessageState(
-      this.messageState().map((message) => {
-        return message.id === temporaryMessageId ? savedMessage : message;
-      }),
+      this.messageState()
+        .map((message) => (message.id === temporaryMessageId ? savedMessage : message))
+        .filter((message) => {
+          if (seen.has(message.id)) return false;
+          seen.add(message.id);
+          return true;
+        }),
     );
     this.nextMessageId = this.nextId(this.messageState());
   }
@@ -179,6 +207,7 @@ export class DirectMessageService {
       : [...messages, updatedMessage];
 
     this.saveMessageState(nextMessages);
+    this.nextMessageId = this.nextId(nextMessages);
   }
 
   private mergeMessages(incomingMessages: DirectMessage[]) {

@@ -65,11 +65,19 @@ static class SeedData
 
     public static readonly MemberProfile[] Members =
     [
-        new() { Id = "maya-chen", Name = "will", Username = "nintendowill", Role = "Offline", Status = "offline", About = "A seeded friend used to test the Friends and Direct Messages screens.", MemberSince = "Mar 2025", MutualServers = 3, MutualFriends = 4, SortOrder = 1 },
-        new() { Id = "will-harper", Name = "Will Harper", Username = "william1212", Role = "Frontend", Status = "online", About = "Building the Angular Discord clone and learning as he goes.", MemberSince = "May 2026", MutualServers = 5, MutualFriends = 4, SortOrder = 2 },
+        new() { Id = "maya-chen", Name = "maya", Username = "mayachen", Role = "Offline", Status = "offline", About = "A seeded friend used to test the Friends and Direct Messages screens.", MemberSince = "Mar 2025", MutualServers = 3, MutualFriends = 4, SortOrder = 1 },
+        new() { Id = "will-harper", Name = "will", Username = "william1212", Role = "Frontend", Status = "online", About = "Building the Angular Discord clone and learning as he goes.", MemberSince = "May 2026", MutualServers = 5, MutualFriends = 4, SortOrder = 2 },
         new() { Id = "sam-rivera", Name = "Sam Rivera", Username = "samrivera", Role = "Design", Status = "idle", About = "Keeps layout, hierarchy, and interaction details honest.", MemberSince = "Aug 2024", MutualServers = 2, MutualFriends = 3, SortOrder = 3 },
         new() { Id = "alex-kim", Name = "Alex Kim", Username = "alexbackend", Role = "Backend", Status = "offline", About = "Data models, APIs, auth, and deployment pipelines.", MemberSince = "Jan 2025", MutualServers = 2, MutualFriends = 2, SortOrder = 4 },
-        new() { Id = "priya-shah", Name = "Priya Shah", Username = "priyashah", Role = "QA", Status = "online", About = "Finds edge cases before users do.", MemberSince = "Nov 2024", MutualServers = 4, MutualFriends = 3, SortOrder = 5 }
+        new() { Id = "priya-shah", Name = "Priya Shah", Username = "priyashah", Role = "QA", Status = "online", About = "Finds edge cases before users do.", MemberSince = "Nov 2024", MutualServers = 4, MutualFriends = 3, SortOrder = 5 },
+        new() { Id = "jordan-lee", Name = "Jordan Lee", Username = "jordanlee", Role = "Moderator", Status = "online", About = "Keeping communities safe and conversations healthy.", MemberSince = "Feb 2024", MutualServers = 3, MutualFriends = 5, SortOrder = 6 },
+        new() { Id = "casey-brooks", Name = "Casey Brooks", Username = "caseyb", Role = "Gaming", Status = "idle", About = "Speedrunner, content creator, and certified controller thrower.", MemberSince = "Jun 2024", MutualServers = 2, MutualFriends = 3, SortOrder = 7 },
+        new() { Id = "taylor-nguyen", Name = "Taylor Nguyen", Username = "taylorng", Role = "Design", Status = "online", About = "Illustrator and motion designer. Coffee is just warm art juice.", MemberSince = "Sep 2024", MutualServers = 3, MutualFriends = 4, SortOrder = 8 },
+        new() { Id = "morgan-patel", Name = "Morgan Patel", Username = "morganp", Role = "Marketing", Status = "offline", About = "Turning ideas into campaigns and campaigns into memes.", MemberSince = "Apr 2025", MutualServers = 2, MutualFriends = 2, SortOrder = 9 },
+        new() { Id = "riley-johnson", Name = "Riley Johnson", Username = "rileyj", Role = "Gaming", Status = "online", About = "Top 500 support main. Yes I will heal you.", MemberSince = "Jul 2024", MutualServers = 2, MutualFriends = 3, SortOrder = 10 },
+        new() { Id = "avery-thompson", Name = "Avery Thompson", Username = "averyt", Role = "Community", Status = "idle", About = "Event organiser and occasional chaos gremlin.", MemberSince = "Oct 2024", MutualServers = 4, MutualFriends = 6, SortOrder = 11 },
+        new() { Id = "blake-santos", Name = "Blake Santos", Username = "blakesnt", Role = "Backend", Status = "online", About = "Infrastructure nerd. If it can be automated, it will be.", MemberSince = "Dec 2023", MutualServers = 3, MutualFriends = 4, SortOrder = 12 },
+        new() { Id = "drew-walker", Name = "Drew Walker", Username = "dreww", Role = "QA", Status = "offline", About = "Professional bug whisperer. Nothing escapes testing.", MemberSince = "Mar 2024", MutualServers = 2, MutualFriends = 2, SortOrder = 13 }
     ];
 
     public static readonly ChannelMessage[] ChannelMessages =

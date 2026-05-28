@@ -1,6 +1,6 @@
 import { NgClass } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
-import { LucideChevronRight, LucideGamepad2, LucideGift, LucidePencil, LucidePlus, LucideTrash2, LucideUsers, LucideX } from '@lucide/angular';
+import { ChangeDetectionStrategy, Component, computed, ElementRef, HostListener, input, output, signal, viewChild } from '@angular/core';
+import { LucideCamera, LucideChevronRight, LucideCrown, LucideGamepad2, LucideGift, LucideImage, LucidePencil, LucidePlus, LucideTrash2, LucideUsers, LucideX } from '@lucide/angular';
 import { MemberItem } from '../../models/member.model';
 import { DisplayPresence, presenceDotClass, presenceIcon, presenceLabel, presenceOptions, UserPresence } from '../../models/presence.model';
 
@@ -8,7 +8,7 @@ type ProfilePopoverVariant = 'footer' | 'member-list';
 
 @Component({
   selector: 'app-profile-popover',
-  imports: [NgClass, LucideChevronRight, LucideGamepad2, LucideGift, LucidePencil, LucidePlus, LucideTrash2, LucideUsers, LucideX],
+  imports: [NgClass, LucideCamera, LucideChevronRight, LucideCrown, LucideGamepad2, LucideGift, LucideImage, LucidePencil, LucidePlus, LucideTrash2, LucideUsers, LucideX],
   templateUrl: './profile-popover.html',
   styleUrl: './profile-popover.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -18,15 +18,67 @@ export class ProfilePopover {
   readonly profile = input.required<MemberItem>();
   readonly variant = input<ProfilePopoverVariant>('footer');
   readonly presence = input<UserPresence>('online');
+  readonly isSelf = input(false);
+  readonly currentUserIsOwner = input(false);
   readonly thoughtText = input('Favorite anime lately?');
   readonly customThought = input(false);
+  readonly avatarDataUrl = input<string | null>(null);
   // Outputs keep this component reusable; the parent decides what to do.
   readonly presenceSelected = output<UserPresence>();
   readonly thoughtClicked = output<void>();
   readonly thoughtDeleted = output<void>();
   readonly switchAccountsClicked = output<void>();
+  readonly avatarUploaded = output<string | null>();
 
   readonly presenceOptions = presenceOptions;
+  readonly avatarMenuOpen = signal(false);
+  private readonly fileInputRef = viewChild<ElementRef<HTMLInputElement>>('fileInput');
+
+  toggleAvatarMenu(event: MouseEvent) {
+    event.stopPropagation();
+    this.avatarMenuOpen.update((open) => !open);
+  }
+
+  @HostListener('document:click')
+  closeAvatarMenu() {
+    this.avatarMenuOpen.set(false);
+  }
+
+  triggerFileInput(event: MouseEvent) {
+    event.stopPropagation();
+    this.fileInputRef()?.nativeElement.click();
+  }
+
+  async handleFileSelect(event: Event) {
+    const file = (event.target as HTMLInputElement).files?.[0];
+    if (!file) return;
+    const dataUrl = await this.resizeImage(file, 256, 256);
+    this.avatarMenuOpen.set(false);
+    this.avatarUploaded.emit(dataUrl);
+  }
+
+  removeAvatar(event: MouseEvent) {
+    event.stopPropagation();
+    this.avatarMenuOpen.set(false);
+    this.avatarUploaded.emit(null);
+  }
+
+  private resizeImage(file: File, maxW: number, maxH: number): Promise<string> {
+    return new Promise((resolve) => {
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        const scale = Math.min(maxW / img.width, maxH / img.height, 1);
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', 0.85));
+      };
+      img.src = url;
+    });
+  }
 
   readonly displayName = computed(() => {
     // computed derives display text from the current profile input.

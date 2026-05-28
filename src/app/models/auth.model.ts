@@ -3,4 +3,5 @@ export interface AuthUser {
   id: string;
   email: string;
   name: string;
+  avatarDataUrl?: string | null;
 }

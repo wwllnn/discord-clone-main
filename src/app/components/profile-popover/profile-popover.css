@@ -1,5 +1,5 @@
 .profile-boost-card {
-  /* Two backgrounds create a gradient border without extra mark-up. */
+  /* Two backgrounds create a gradient border without extra mark-up. ya*/
   border: 1px solid transparent;
   background:
     linear-gradient(var(--color-zinc-800), var(--color-zinc-800)) padding-box,

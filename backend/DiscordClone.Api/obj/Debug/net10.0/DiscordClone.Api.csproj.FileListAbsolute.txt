@@ -239,3 +239,4 @@ C:\Users\vvllx\Desktop\discord-clone-codex\discord-clone-main\backend\DiscordClo
 C:\Users\vvllx\Desktop\discord-clone-codex\discord-clone-main\backend\DiscordClone.Api\obj\Debug\net10.0\DiscordClone.Api.pdb
 C:\Users\vvllx\Desktop\discord-clone-codex\discord-clone-main\backend\DiscordClone.Api\obj\Debug\net10.0\DiscordClone.Api.genruntimeconfig.cache
 C:\Users\vvllx\Desktop\discord-clone-codex\discord-clone-main\backend\DiscordClone.Api\obj\Debug\net10.0\ref\DiscordClone.Api.dll
+C:\Users\vvllx\Desktop\discord-clone-codex\discord-clone-main\backend\DiscordClone.Api\obj\Debug\net10.0\DiscordClone.Api.sourcelink.json

@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("DiscordClone.Api")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+0b9155e60d058c003d8447a7134ea1fcbe679625")]
 [assembly: System.Reflection.AssemblyProductAttribute("DiscordClone.Api")]
 [assembly: System.Reflection.AssemblyTitleAttribute("DiscordClone.Api")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

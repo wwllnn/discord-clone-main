@@ -168,6 +168,7 @@ export class App {
   // Invite modal state is kept here so any invite button can open the same panel.
   protected readonly inviteSearchTerm = signal('');
   protected readonly inviteLinkCopied = signal(false);
+  protected readonly invitedFriendIds = signal<Set<string>>(new Set());
   protected readonly serverInviteLink = 'https://discord.gg/KARjRrAQf';
 
   // These read-only values come from services so the template can render data.
@@ -228,34 +229,41 @@ export class App {
     return `${voice.channelName} / ${server?.name ?? 'voice'}`;
   });
   protected readonly members = this.memberService.members;
-  protected readonly friends = this.memberService.friends;
+  protected readonly serverMembers = computed(() =>
+    this.memberService.membersForServer(this.selectedServerId()),
+  );
+  protected readonly onlineServerMemberCount = computed(() =>
+    this.serverMembers().filter((m) => m.status === 'online').length,
+  );
+  protected readonly friends = computed(() =>
+    this.memberService.friendsFor(this.currentUser()?.id),
+  );
   protected readonly filteredFriends = computed(() => {
     const friendFilter = this.friendFilter();
 
     if (friendFilter === 'online') {
-      return this.friends.filter((friend) => friend.status === 'online');
+      return this.friends().filter((friend) => friend.status === 'online');
     }
 
     if (friendFilter === 'all') {
-      return this.friends;
+      return this.friends();
     }
 
     return [];
   });
   protected readonly friendRows = computed(() => {
-    // Add message counts so the template can decide whether to show the Wave button.
-    return this.friends.map((friend) => ({
+    return this.friends().map((friend) => ({
       ...friend,
       messageCount: this.directMessageService.messageCountForUser(friend.id),
     }));
   });
   protected readonly inviteFriendRows = computed(() => {
     const searchTerm = this.inviteSearchTerm().trim().toLowerCase();
+    const serverMemberIds = new Set(this.serverMembers().map((m) => m.id));
 
-    return this.friends.filter((friend) => {
-      if (!searchTerm) {
-        return true;
-      }
+    return this.friends().filter((friend) => {
+      if (serverMemberIds.has(friend.id)) return false;
+      if (!searchTerm) return true;
 
       return (
         friend.name.toLowerCase().includes(searchTerm) ||
@@ -484,6 +492,7 @@ export class App {
     this.hideToolbarTooltip();
     this.inviteSearchTerm.set('');
     this.inviteLinkCopied.set(false);
+    this.invitedFriendIds.set(new Set());
     this.inviteModalVisible.set(true);
   }
 
@@ -513,8 +522,8 @@ export class App {
   }
 
   protected inviteFriend(friendId: string) {
-    // This sample only shows the UI feedback; a real API would create an invite.
     console.info(`Invited ${friendId} to ${this.selectedServer().name}`);
+    this.invitedFriendIds.update((ids) => new Set([...ids, friendId]));
   }
 
   protected copyServerInviteLink() {
@@ -542,6 +551,10 @@ export class App {
 
   protected deleteCustomStatus() {
     this.userStatusService.deleteCustomStatus();
+  }
+
+  protected uploadAvatar(dataUrl: string | null) {
+    this.authService.updateAvatar(dataUrl);
   }
 
   protected openCreateServerAudienceStep(templateId: ServerTemplateId) {

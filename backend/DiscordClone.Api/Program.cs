@@ -1,6 +1,7 @@
 using DiscordClone.Api.Data;
 using DiscordClone.Api.Models;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 
@@ -30,6 +31,11 @@ builder.Services
     .AddIdentityCookies();
 
 builder.Services.AddAuthorization();
+builder.Services.AddSignalR()
+    .AddJsonProtocol(options =>
+    {
+        options.PayloadSerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase;
+    });
 
 builder.Services.ConfigureApplicationCookie(options =>
 {
@@ -65,6 +71,7 @@ var app = builder.Build();
 app.UseCors("AngularDev");
 app.UseAuthentication();
 app.UseAuthorization();
+app.MapHub<ChatHub>("/hubs/chat");
 
 using (var scope = app.Services.CreateScope())
 {
@@ -160,6 +167,15 @@ using (var scope = app.Services.CreateScope())
         email: "will@example.com",
         userName: "william1212",
         displayName: "will",
+        password: "password");
+
+    await EnsureSeedUser(
+        userManager,
+        db,
+        id: "maya-chen",
+        email: "maya@example.com",
+        userName: "mayachen",
+        displayName: "maya",
         password: "password");
 
     await EnsureSeedDirectMessages(db);
@@ -269,6 +285,22 @@ app.MapPost("/api/auth/logout",
         return Results.Ok();
     });
 
+app.MapPatch("/api/auth/avatar",
+    async (ClaimsPrincipal principal, UserManager<AppUser> userManager, AvatarUpdateRequest request) =>
+    {
+        var user = await userManager.GetUserAsync(principal);
+        if (user is null) return Results.Unauthorized();
+
+        // ~350 KB base64 limit ≈ 256 KB original image
+        if (request.AvatarDataUrl is not null && request.AvatarDataUrl.Length > 360_000)
+            return Results.BadRequest(new AuthErrorResponse(["Image is too large. Please upload a smaller photo."]));
+
+        user.AvatarDataUrl = request.AvatarDataUrl;
+        await userManager.UpdateAsync(user);
+        return Results.Ok(ToAuthUserResponse(user));
+    })
+    .RequireAuthorization();
+
 app.MapGet("/api/servers",
     async (AppDbContext db) =>
     {
@@ -368,7 +400,7 @@ app.MapGet("/api/servers/{serverId}/channels/{channelName}/messages",
 
 
 app.MapPost("/api/servers/{serverId}/channels/{channelName}/messages",
-    async (AppDbContext db, ClaimsPrincipal user, string serverId, string channelName, CreateMessageRequest request) =>
+    async (AppDbContext db, ClaimsPrincipal user, IHubContext<ChatHub> hub, string serverId, string channelName, CreateMessageRequest request) =>
     {
         var authorId = user.FindFirstValue(ClaimTypes.NameIdentifier);
 
@@ -389,7 +421,11 @@ app.MapPost("/api/servers/{serverId}/channels/{channelName}/messages",
         db.ChannelMessages.Add(message);
         await db.SaveChangesAsync();
 
-        return Results.Ok(await ChannelMessageById(db, message.Id));
+        var saved = await ChannelMessageById(db, message.Id);
+        await hub.Clients.Group(ChatHub.ChannelGroup(serverId, channelName))
+            .SendAsync("ReceiveChannelMessage", saved);
+
+        return Results.Ok(saved);
     })
     .RequireAuthorization();
 
@@ -446,7 +482,7 @@ app.MapGet("/api/direct-conversations/with/{otherUserId}/messages",
     .RequireAuthorization();
 
 app.MapPost("/api/direct-conversations/with/{otherUserId}/messages",
-    async (AppDbContext db, ClaimsPrincipal user, string otherUserId, CreateDirectMessageRequest request) =>
+    async (AppDbContext db, ClaimsPrincipal user, IHubContext<ChatHub> hub, string otherUserId, CreateDirectMessageRequest request) =>
     {
         var authorId = user.FindFirstValue(ClaimTypes.NameIdentifier);
 
@@ -467,7 +503,12 @@ app.MapPost("/api/direct-conversations/with/{otherUserId}/messages",
         db.DirectMessages.Add(message);
         await db.SaveChangesAsync();
 
-        return Results.Ok(await DirectMessageById(db, message.Id, authorId));
+        var saved = await DirectMessageById(db, message.Id, authorId);
+        // Broadcast the raw message; each client sets mine = (authorId == their own user id).
+        await hub.Clients.Group(ChatHub.ConversationGroup(conversation.Id))
+            .SendAsync("ReceiveDirectMessage", saved);
+
+        return Results.Ok(saved);
     })
     .RequireAuthorization();
 
@@ -637,7 +678,8 @@ static AuthUserResponse ToAuthUserResponse(AppUser user)
     return new AuthUserResponse(
         user.Id,
         user.Email ?? "",
-        user.DisplayName);
+        user.DisplayName,
+        user.AvatarDataUrl);
 }
 
 static string SlugFromUserName(string value)
@@ -675,9 +717,13 @@ static async Task<List<ChannelMessageResponse>> ChannelMessagesForChannel(
     messages.Reverse();
 
     var reactionsByMessageId = await ChannelReactionsByMessageId(db, messages.Select(message => message.Id).ToArray());
+    var authorIds = messages.Select(message => message.AuthorId).Distinct().ToArray();
+    var avatarByAuthorId = await db.Users
+        .Where(u => authorIds.Contains(u.Id))
+        .ToDictionaryAsync(u => u.Id, u => u.AvatarDataUrl);
 
     return messages
-        .Select(message => ToChannelMessageResponse(message, reactionsByMessageId))
+        .Select(message => ToChannelMessageResponse(message, reactionsByMessageId, avatarByAuthorId))
         .ToList();
 }
 
@@ -691,7 +737,10 @@ static async Task<ChannelMessageResponse?> ChannelMessageById(AppDbContext db, i
     }
 
     var reactionsByMessageId = await ChannelReactionsByMessageId(db, [messageId]);
-    return ToChannelMessageResponse(message, reactionsByMessageId);
+    var avatarByAuthorId = await db.Users
+        .Where(u => u.Id == message.AuthorId)
+        .ToDictionaryAsync(u => u.Id, u => u.AvatarDataUrl);
+    return ToChannelMessageResponse(message, reactionsByMessageId, avatarByAuthorId);
 }
 
 static async Task<Dictionary<int, MessageReactionResponse[]>> ChannelReactionsByMessageId(AppDbContext db, int[] messageIds)
@@ -720,7 +769,8 @@ static async Task<Dictionary<int, MessageReactionResponse[]>> ChannelReactionsBy
 
 static ChannelMessageResponse ToChannelMessageResponse(
     ChannelMessage message,
-    Dictionary<int, MessageReactionResponse[]> reactionsByMessageId)
+    Dictionary<int, MessageReactionResponse[]> reactionsByMessageId,
+    Dictionary<string, string?> avatarByAuthorId)
 {
     return new ChannelMessageResponse(
         message.Id,
@@ -729,7 +779,8 @@ static ChannelMessageResponse ToChannelMessageResponse(
         message.AuthorId,
         message.Time,
         message.Text,
-        reactionsByMessageId.GetValueOrDefault(message.Id, []));
+        reactionsByMessageId.GetValueOrDefault(message.Id, []),
+        avatarByAuthorId.GetValueOrDefault(message.AuthorId));
 }
 
 static async Task<List<DirectMessageResponse>> DirectMessagesForConversation(
@@ -756,9 +807,13 @@ static async Task<List<DirectMessageResponse>> DirectMessagesForConversation(
     messages.Reverse();
 
     var reactionsByMessageId = await DirectReactionsByMessageId(db, messages.Select(message => message.Id).ToArray());
+    var authorIds = messages.Select(message => message.AuthorId).Distinct().ToArray();
+    var avatarByAuthorId = await db.Users
+        .Where(u => authorIds.Contains(u.Id))
+        .ToDictionaryAsync(u => u.Id, u => u.AvatarDataUrl);
 
     return messages
-        .Select(message => ToDirectMessageResponse(message, currentUserId, reactionsByMessageId))
+        .Select(message => ToDirectMessageResponse(message, currentUserId, reactionsByMessageId, avatarByAuthorId))
         .ToList();
 }
 
@@ -772,7 +827,10 @@ static async Task<DirectMessageResponse?> DirectMessageById(AppDbContext db, int
     }
 
     var reactionsByMessageId = await DirectReactionsByMessageId(db, [messageId]);
-    return ToDirectMessageResponse(message, currentUserId, reactionsByMessageId);
+    var avatarByAuthorId = await db.Users
+        .Where(u => u.Id == message.AuthorId)
+        .ToDictionaryAsync(u => u.Id, u => u.AvatarDataUrl);
+    return ToDirectMessageResponse(message, currentUserId, reactionsByMessageId, avatarByAuthorId);
 }
 
 static async Task<Dictionary<int, MessageReactionResponse[]>> DirectReactionsByMessageId(AppDbContext db, int[] messageIds)
@@ -802,7 +860,8 @@ static async Task<Dictionary<int, MessageReactionResponse[]>> DirectReactionsByM
 static DirectMessageResponse ToDirectMessageResponse(
     DirectMessage message,
     string currentUserId,
-    Dictionary<int, MessageReactionResponse[]> reactionsByMessageId)
+    Dictionary<int, MessageReactionResponse[]> reactionsByMessageId,
+    Dictionary<string, string?> avatarByAuthorId)
 {
     return new DirectMessageResponse(
         message.Id,
@@ -811,7 +870,8 @@ static DirectMessageResponse ToDirectMessageResponse(
         message.Time,
         message.Text,
         message.AuthorId == currentUserId,
-        reactionsByMessageId.GetValueOrDefault(message.Id, []));
+        reactionsByMessageId.GetValueOrDefault(message.Id, []),
+        avatarByAuthorId.GetValueOrDefault(message.AuthorId));
 }
 
 static async Task<DirectConversation> GetOrCreateDirectConversation(AppDbContext db, string currentUserId, string otherUserId)
@@ -906,7 +966,12 @@ record LoginRequest(
 record AuthUserResponse(
     string Id,
     string Email,
-    string Name
+    string Name,
+    string? AvatarDataUrl
+);
+
+record AvatarUpdateRequest(
+    string? AvatarDataUrl
 );
 
 record AuthErrorResponse(
@@ -942,7 +1007,8 @@ record ChannelMessageResponse(
     string AuthorId,
     string Time,
     string Text,
-    MessageReactionResponse[] Reactions
+    MessageReactionResponse[] Reactions,
+    string? AuthorAvatarDataUrl
 );
 
 record DirectMessageResponse(
@@ -952,5 +1018,6 @@ record DirectMessageResponse(
     string Time,
     string Text,
     bool Mine,
-    MessageReactionResponse[] Reactions
+    MessageReactionResponse[] Reactions,
+    string? AuthorAvatarDataUrl
 );

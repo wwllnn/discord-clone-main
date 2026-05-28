@@ -119,8 +119,24 @@ export class Auth {
   }
 
   loginDemoUser() {
-    // Demo login keeps the app easy to try without typing credentials.
     this.login('will@example.com', 'password');
+  }
+
+  loginDemoMaya() {
+    this.login('maya@example.com', 'password');
+  }
+
+  updateAvatar(avatarDataUrl: string | null) {
+    this.http
+      .patch<AuthUser>(
+        `${this.apiBaseUrl}/api/auth/avatar`,
+        { avatarDataUrl },
+        { withCredentials: true },
+      )
+      .subscribe({
+        next: (user) => this.saveUser(user),
+        error: () => undefined,
+      });
   }
 
   logout() {

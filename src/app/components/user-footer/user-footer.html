@@ -5,7 +5,7 @@
         @if (profilePopoverSource() === 'footer') {
           <!-- Full-screen invisible layer closes the popover when clicking outside. -->
           <div class="fixed inset-0 z-[100]" (pointerdown)="profileClosed.emit()"></div>
-          <app-profile-popover class="absolute bottom-[calc(100%+8px)] left-0 z-[110] block" [profile]="profile" variant="footer" [presence]="currentPresence()" [thoughtText]="thoughtBubbleText()" [customThought]="hasCustomStatus()" (presenceSelected)="presenceSelected.emit($event)" (thoughtClicked)="statusModalOpened.emit()" (thoughtDeleted)="customStatusDeleted.emit()" (switchAccountsClicked)="logoutClicked.emit()"></app-profile-popover>
+          <app-profile-popover class="absolute bottom-[calc(100%+8px)] left-0 z-[110] block" [profile]="profile" variant="footer" [presence]="currentPresence()" [thoughtText]="thoughtBubbleText()" [customThought]="hasCustomStatus()" [avatarDataUrl]="avatarDataUrl()" (presenceSelected)="presenceSelected.emit($event)" (thoughtClicked)="statusModalOpened.emit()" (thoughtDeleted)="customStatusDeleted.emit()" (switchAccountsClicked)="logoutClicked.emit()" (avatarUploaded)="avatarUploaded.emit($event)"></app-profile-popover>
         }
       }
 
@@ -49,8 +49,12 @@
         <div class="flex h-14 items-center gap-2 px-2">
           <!-- This button opens the current user's profile popover. -->
           <button class="group flex h-10 min-w-0 flex-1 cursor-pointer items-center gap-2 overflow-hidden rounded-md px-2 text-left transition hover:bg-zinc-700 data-[active=true]:bg-zinc-700" [attr.data-active]="selectedProfileMemberId() === user().id" (click)="currentUserProfileToggled.emit(user().id)" aria-label="Open user profile menu">
-            <span class="relative grid size-9 shrink-0 place-items-center rounded-full bg-indigo-500 text-white">
-              <svg lucideGamepad2 class="size-4" aria-hidden="true"></svg>
+            <span class="relative grid size-9 shrink-0 place-items-center rounded-full text-white" [ngClass]="avatarDataUrl() ? 'bg-zinc-800' : 'bg-indigo-500'">
+              @if (avatarDataUrl()) {
+                <img class="absolute inset-0 size-full rounded-full object-cover" [src]="avatarDataUrl()" alt="Your avatar" />
+              } @else {
+                <svg lucideGamepad2 class="size-4" aria-hidden="true"></svg>
+              }
               <span class="absolute -bottom-0.5 -right-0.5 grid size-3.5 place-items-center rounded-full border-2 border-zinc-800 text-[8px] font-black leading-none text-zinc-800" [ngClass]="presenceDotClass(currentPresence())">{{ presenceIcon(currentPresence()) }}</span>
             </span>
             <span class="relative min-w-0 flex-1 overflow-hidden">

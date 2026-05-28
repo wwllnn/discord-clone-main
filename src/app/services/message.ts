@@ -4,6 +4,8 @@ import { ChatMessage } from '../models/message.model';
 import { ChannelMessageRepository } from '../repositories/channel-message.repository';
 import { HttpClient } from '@angular/common/http';
 import { apiBaseUrl } from './api-url';
+import { ChatHubService } from './chat-hub';
+import { Auth } from './auth';
 
 @Injectable({
   providedIn: 'root',
@@ -17,10 +19,21 @@ export class Message {
   readonly messages = this.messageState.asReadonly();
 
   private readonly http = inject(HttpClient);
+  private readonly chatHub = inject(ChatHubService);
+  private readonly auth = inject(Auth);
   private readonly apiBaseUrl = apiBaseUrl();
   private readonly pageSize = 30;
   private readonly fullyLoadedThreadKeys = new Set<string>();
   private readonly loadingOlderThreadKeys = new Set<string>();
+  private currentChannel: { serverId: string; channelName: string } | null = null;
+
+  constructor() {
+    this.chatHub.channelMessage$.subscribe((message) => {
+      // Skip messages we sent — the HTTP response already handled them.
+      if (message.authorId === this.auth.currentUser()?.id) return;
+      this.upsertMessage(message);
+    });
+  }
 
   messagesForChannel(serverId: string, channelName: string) {
     // Messages are scoped by both server and channel.
@@ -101,6 +114,12 @@ export class Message {
     const threadKey = this.threadKey(serverId, channelName);
     const url = `${this.apiBaseUrl}/api/servers/${serverId}/channels/${channelName}/messages?take=${this.pageSize}`;
 
+    if (this.currentChannel) {
+      this.chatHub.leaveChannel(this.currentChannel.serverId, this.currentChannel.channelName);
+    }
+    this.currentChannel = { serverId, channelName };
+    this.chatHub.joinChannel(serverId, channelName);
+
     // A refreshed app may have a larger local cache, so show only the latest page while the API loads.
     this.replaceChannelMessages(serverId, channelName, this.latestCachedMessages(serverId, channelName), false);
 
@@ -147,10 +166,15 @@ export class Message {
   }
 
   private replaceTemporaryMessage(temporaryMessageId: number, savedMessage: ChatMessage) {
+    const seen = new Set<number>();
     this.saveMessageState(
-      this.messageState().map((message) => {
-        return message.id === temporaryMessageId ? savedMessage : message;
-      }),
+      this.messageState()
+        .map((message) => (message.id === temporaryMessageId ? savedMessage : message))
+        .filter((message) => {
+          if (seen.has(message.id)) return false;
+          seen.add(message.id);
+          return true;
+        }),
     );
     this.nextMessageId = this.nextId(this.messageState());
   }
@@ -163,6 +187,7 @@ export class Message {
       : [...messages, updatedMessage];
 
     this.saveMessageState(nextMessages);
+    this.nextMessageId = this.nextId(nextMessages);
   }
 
   private mergeMessages(incomingMessages: ChatMessage[]) {

@@ -19,7 +19,7 @@ import { MemberItem } from '../../models/member.model';
 import { presenceDotClass, presenceIcon, UserPresence } from '../../models/presence.model';
 import { ProfilePopover } from '../profile-popover/profile-popover';
 
-type ProfilePopoverSource = 'footer' | 'member-list';
+type ProfilePopoverSource = 'footer' | 'member-list' | 'floating';
 type FooterTooltipPlacement = 'top' | 'bottom';
 
 @Component({

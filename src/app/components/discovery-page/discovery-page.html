@@ -1,0 +1,51 @@
+<div class="flex-1 overflow-y-auto bg-zinc-800">
+  <section class="flex min-h-[300px] items-center bg-gradient-to-br from-blue-600 via-indigo-900 to-zinc-950 px-6 py-10 md:px-16 lg:px-28">
+    <div class="max-w-3xl">
+      <h1 class="text-4xl font-black uppercase leading-[0.9] text-white md:text-6xl">
+        {{ content().heroTitle }}
+      </h1>
+      <p class="mt-5 text-base font-semibold text-zinc-300">
+        {{ content().heroSubtitle }}
+      </p>
+    </div>
+  </section>
+
+  <section class="mx-auto max-w-[1280px] px-5 py-7 md:px-8">
+    <h2 class="text-xl font-black text-white">{{ content().sectionTitle }}</h2>
+    <div class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      @for (card of content().cards; track card.name) {
+        <article class="overflow-hidden rounded-lg border border-white/10 bg-zinc-700/60 shadow-sm shadow-black/20">
+          <div class="relative h-36 bg-gradient-to-br" [ngClass]="card.imageClass">
+            <div class="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(255,255,255,0.38),transparent_28%),radial-gradient(circle_at_80%_15%,rgba(255,255,255,0.24),transparent_24%),linear-gradient(135deg,rgba(0,0,0,0),rgba(0,0,0,0.34))]"></div>
+            <div class="absolute bottom-[-24px] left-4 grid size-14 place-items-center rounded-2xl border-4 border-zinc-700 text-lg font-black shadow-lg shadow-black/30" [ngClass]="card.badgeClass">
+              {{ card.name.slice(0, 1) }}
+            </div>
+          </div>
+
+          <div class="flex min-h-[176px] flex-col px-4 pb-4 pt-9">
+            <h3 class="flex min-w-0 items-center gap-1.5 text-base font-black text-white">
+              <span class="grid size-4 shrink-0 place-items-center rounded-full bg-emerald-500 text-white">
+                <svg lucideCheck class="size-3" aria-hidden="true"></svg>
+              </span>
+              <span class="truncate">{{ card.name }}</span>
+            </h3>
+            <p class="mt-2 line-clamp-3 text-sm font-medium leading-5 text-white">
+              {{ card.description }}
+            </p>
+
+            <div class="mt-auto flex flex-wrap gap-x-4 gap-y-1 pt-5 text-[11px] font-bold text-zinc-200">
+              <span class="flex items-center gap-1.5">
+                <span class="size-2 rounded-full bg-emerald-500"></span>
+                {{ card.metricOne }}
+              </span>
+              <span class="flex items-center gap-1.5">
+                <span class="size-2 rounded-full bg-zinc-300"></span>
+                {{ card.metricTwo }}
+              </span>
+            </div>
+          </div>
+        </article>
+      }
+    </div>
+  </section>
+</div>

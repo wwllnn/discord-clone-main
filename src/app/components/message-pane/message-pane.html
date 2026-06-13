@@ -78,7 +78,7 @@
                 <time class="absolute right-0 top-0.5 whitespace-nowrap text-[11px] font-medium leading-5 tracking-tight text-zinc-500 opacity-0 transition group-hover:opacity-100">{{ formatCompactTime(message.time) }}</time>
               </div>
             } @else {
-              <button class="relative mt-0.5 grid size-9 shrink-0 place-items-center rounded-full text-xs font-bold text-white sm:size-10" [ngClass]="messageAuthorAvatarClass(message.authorId)" (click)="openProfile(message.authorId)" [attr.aria-label]="'Open profile for ' + messageAuthorName(message.authorId)">
+              <button class="relative mt-0.5 grid size-9 shrink-0 place-items-center rounded-full text-xs font-bold text-white sm:size-10" [ngClass]="messageAuthorAvatarClass(message.authorId)" (click)="openProfile($event, message.authorId)" [attr.aria-label]="'Open profile for ' + messageAuthorName(message.authorId)">
                 @if (message.authorAvatarDataUrl; as avatarUrl) {
                   <img class="absolute inset-0 size-full rounded-full object-cover" [src]="avatarUrl" alt="Profile avatar" />
                 } @else {
@@ -89,7 +89,7 @@
             <div class="min-w-0 flex-1 pr-10">
               @if (!row.compact) {
                 <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1 leading-5">
-                  <button class="text-sm font-semibold leading-5 text-zinc-100 hover:underline" (click)="openProfile(message.authorId)">{{ messageAuthorName(message.authorId) }}</button>
+                  <button class="text-sm font-semibold leading-5 text-zinc-100 hover:underline" (click)="openProfile($event, message.authorId)">{{ messageAuthorName(message.authorId) }}</button>
                   <time class="text-xs text-zinc-500">{{ formatDisplayTime(message.time) }}</time>
                 </div>
               }
@@ -107,8 +107,8 @@
       @if (directUser(); as friend) {
         <div class="flex flex-col py-6">
           <section class="border-b border-white/10 px-4 pb-6 sm:px-6">
-            <button class="grid size-20 place-items-center rounded-full text-2xl font-black text-zinc-950 shadow-lg shadow-black/20" [ngClass]="memberAvatarClass(friend)" (click)="profileOpened.emit(friend.id)" [attr.aria-label]="'Open profile for ' + friend.name">{{ memberInitials(friend) }}</button>
-            <button class="mt-4 block break-words text-left text-3xl font-black leading-8 text-white hover:underline" (click)="profileOpened.emit(friend.id)">{{ friend.name }}</button>
+            <button class="grid size-20 place-items-center rounded-full text-2xl font-black text-zinc-950 shadow-lg shadow-black/20" [ngClass]="memberAvatarClass(friend)" (click)="openProfile($event, friend.id)" [attr.aria-label]="'Open profile for ' + friend.name">{{ memberInitials(friend) }}</button>
+            <button class="mt-4 block break-words text-left text-3xl font-black leading-8 text-white hover:underline" (click)="openProfile($event, friend.id)">{{ friend.name }}</button>
             <p class="mt-4 text-2xl font-black leading-7 text-white">{{ friend.username }}</p>
             <p class="mt-6 text-sm font-medium leading-6 text-zinc-100">This is the beginning of your direct message history with <span class="font-bold text-white">{{ friend.name }}</span>.</p>
             <div class="mt-4 flex flex-wrap items-center gap-2 text-sm font-semibold text-zinc-100">
@@ -136,7 +136,7 @@
                     <time class="absolute right-0 top-0.5 whitespace-nowrap text-[11px] font-medium leading-5 tracking-tight text-zinc-500 opacity-0 transition group-hover:opacity-100">{{ formatCompactTime(message.time) }}</time>
                   </div>
                 } @else {
-                  <button class="relative mt-0.5 grid size-10 shrink-0 place-items-center rounded-full text-xs font-bold text-zinc-950" [ngClass]="messageAuthorAvatarClass(message.authorId)" (click)="openProfile(message.authorId)" [attr.aria-label]="'Open profile for ' + messageAuthorName(message.authorId)">
+                  <button class="relative mt-0.5 grid size-10 shrink-0 place-items-center rounded-full text-xs font-bold text-zinc-950" [ngClass]="messageAuthorAvatarClass(message.authorId)" (click)="openProfile($event, message.authorId)" [attr.aria-label]="'Open profile for ' + messageAuthorName(message.authorId)">
                     @if (message.authorAvatarDataUrl; as avatarUrl) {
                       <img class="absolute inset-0 size-full rounded-full object-cover" [src]="avatarUrl" alt="Profile avatar" />
                     } @else {
@@ -147,14 +147,35 @@
                 <div class="min-w-0 flex-1 pr-10">
                   @if (!row.compact) {
                     <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1 leading-5">
-                      <button class="text-sm font-semibold leading-5 text-zinc-100 hover:underline" (click)="openProfile(message.authorId)">{{ messageAuthorName(message.authorId) }}</button>
+                      <button class="text-sm font-semibold leading-5 text-zinc-100 hover:underline" (click)="openProfile($event, message.authorId)">{{ messageAuthorName(message.authorId) }}</button>
                       <time class="text-xs text-zinc-500">{{ formatDisplayTime(message.time) }}</time>
                     </div>
                   }
                   @if (message.text === ':wumpus-wave:') {
                     <div class="grid size-32 place-items-center rounded-2xl bg-indigo-500/10 text-7xl" [class.mt-2]="!row.compact" aria-label="Sticker message">🤖</div>
                   } @else {
-                    <p class="max-w-full whitespace-pre-wrap text-sm leading-5 text-zinc-100" [class.mt-1]="!row.compact">{{ message.text }}</p>
+                    <p class="max-w-full whitespace-pre-wrap text-sm leading-5 text-zinc-100" [class.mt-1]="!row.compact" [ngClass]="serverInvitePreview(message.text) ? 'text-sky-400' : ''">{{ displayMessageText(message.text) }}</p>
+                    @if (serverInvitePreview(message.text); as invite) {
+                      <section class="mt-2 w-full max-w-[376px] overflow-hidden rounded-2xl border border-white/10 bg-zinc-800 shadow-lg shadow-black/20" aria-label="Server invite">
+                        <div class="h-[90px] bg-gradient-to-b from-zinc-900 to-zinc-700"></div>
+                        <div class="relative px-5 pb-5 pt-14">
+                          <div class="absolute -top-10 left-5 grid size-20 place-items-center rounded-3xl border-4 border-zinc-800 bg-zinc-950 text-sm font-black text-white shadow-lg shadow-black/30">
+                            {{ invite.initials }}
+                          </div>
+                          <h3 class="text-base font-black text-white">{{ invite.serverName }}</h3>
+                          <p class="mt-1 text-sm font-medium text-zinc-400">
+                            <span class="inline-block size-2 rounded-full bg-emerald-500"></span>
+                            1 Online
+                            <span class="ml-1 inline-block size-2 rounded-full bg-zinc-400"></span>
+                            {{ invite.memberCount }} Member{{ invite.memberCount === 1 ? '' : 's' }}
+                          </p>
+                          <p class="mt-1 text-sm font-medium text-zinc-400">Est. Jun 2026</p>
+                          <button class="mt-5 h-10 w-full cursor-pointer rounded-lg bg-emerald-600 text-sm font-black text-white transition hover:bg-emerald-500" type="button" (click)="serverInviteJoined.emit({ serverId: invite.serverId, serverName: invite.serverName })">
+                            Join
+                          </button>
+                        </div>
+                      </section>
+                    }
                   }
                   <ng-container *ngTemplateOutlet="reactionPills; context: { message: message }"></ng-container>
                 </div>
@@ -351,9 +372,9 @@
 
 <ng-template #messageActions let-message="message">
   <div class="absolute right-2 top-0 z-20 hidden -translate-y-1/2 items-center overflow-hidden rounded-md border border-white/10 bg-zinc-800 text-zinc-300 opacity-0 shadow-lg shadow-black/20 transition group-hover:flex group-hover:opacity-100 group-focus-within:flex group-focus-within:opacity-100">
-    <button class="grid h-8 min-w-8 cursor-pointer place-items-center px-1 text-base transition hover:bg-white/10" type="button" title="React with 100" aria-label="React with 100" (click)="reactToMessage(message.id, '💯')">💯</button>
-    <button class="grid h-8 min-w-8 cursor-pointer place-items-center px-1 text-base transition hover:bg-white/10" type="button" title="React with thumbs up" aria-label="React with thumbs up" (click)="reactToMessage(message.id, '👍')">👍</button>
-    <button class="grid h-8 min-w-8 cursor-pointer place-items-center px-1 text-base transition hover:bg-white/10" type="button" title="React with thumbs down" aria-label="React with thumbs down" (click)="reactToMessage(message.id, '👎')">👎</button>
+    <button class="grid h-8 min-w-8 cursor-pointer place-items-center px-1 text-base transition hover:bg-white/10" type="button" title="React with 100" aria-label="React with 100" (click)="reactToMessageFromToolbar($event, message.id, '💯')">💯</button>
+    <button class="grid h-8 min-w-8 cursor-pointer place-items-center px-1 text-base transition hover:bg-white/10" type="button" title="React with thumbs up" aria-label="React with thumbs up" (click)="reactToMessageFromToolbar($event, message.id, '👍')">👍</button>
+    <button class="grid h-8 min-w-8 cursor-pointer place-items-center px-1 text-base transition hover:bg-white/10" type="button" title="React with thumbs down" aria-label="React with thumbs down" (click)="reactToMessageFromToolbar($event, message.id, '👎')">👎</button>
     <button class="grid size-8 cursor-pointer place-items-center transition hover:bg-white/10 hover:text-white" type="button" title="Add reaction" aria-label="Add reaction">
       <svg lucideSmile class="size-4" aria-hidden="true"></svg>
     </button>

@@ -31,6 +31,31 @@
           </div>
         </div>
       }
+      @if (variant() !== 'footer' && !isSelf()) {
+        <div class="absolute right-3 top-3 z-20 flex items-center gap-2">
+          @if (removeFriendVisible()) {
+            <div class="group/friend relative">
+              <button class="grid size-9 cursor-pointer place-items-center rounded-full bg-zinc-900/45 text-white transition hover:bg-zinc-900/70" type="button" (click)="toggleFriendActions($event)" aria-label="Friend actions" aria-haspopup="menu" [attr.aria-expanded]="friendActionsMenuOpen()">
+                <svg lucideUserCheck class="size-4" aria-hidden="true"></svg>
+              </button>
+              @if (!friendActionsMenuOpen()) {
+                <div class="pointer-events-none absolute bottom-[calc(100%+8px)] left-1/2 hidden -translate-x-1/2 rounded-md border border-white/10 bg-zinc-800 px-3 py-2 text-sm font-bold text-white shadow-lg shadow-black/30 group-hover/friend:block" role="tooltip">
+                  Friend
+                  <span class="absolute left-1/2 top-full size-2 -translate-x-1/2 -translate-y-1/2 rotate-45 border-b border-r border-white/10 bg-zinc-800"></span>
+                </div>
+              }
+              @if (friendActionsMenuOpen()) {
+                <button class="absolute left-[calc(100%+2px)] -top-1 h-12 w-44 cursor-pointer rounded-lg border border-white/10 bg-zinc-800 px-4 text-left text-sm font-bold text-white shadow-2xl shadow-black/70 transition hover:bg-zinc-700" type="button" role="menuitem" (click)="removeFriend($event)">
+                  Remove Friend
+                </button>
+              }
+            </div>
+          }
+          <button class="grid size-9 cursor-pointer place-items-center rounded-full bg-zinc-900/45 text-white transition hover:bg-zinc-900/70" type="button" aria-label="More profile actions">
+            <svg lucideEllipsis class="size-4" aria-hidden="true"></svg>
+          </button>
+        </div>
+      }
     </div>
 
     <div class="relative px-4 pb-5">
@@ -94,27 +119,38 @@
         </h3>
         <p class="mt-0.5 truncate text-sm font-medium text-white">{{ displayTag() }}</p>
 
-        <section class="profile-boost-card mt-3 rounded-md p-2 shadow-lg shadow-indigo-500/20" aria-label="Profile boost prompt">
-          <div class="mb-2 flex items-center justify-between gap-3">
-            <p class="text-sm font-medium text-white">Amp up your profile</p>
-            <button class="grid size-6 cursor-pointer place-items-center rounded text-zinc-400 transition hover:bg-white/10 hover:text-white" type="button" aria-label="Dismiss profile boost prompt">
-              <svg lucideX class="size-4" aria-hidden="true"></svg>
-            </button>
-          </div>
-          <div class="grid grid-cols-2 gap-2">
-            <button class="flex h-8 cursor-pointer items-center justify-center gap-2 rounded-md bg-zinc-700 px-3 text-xs font-black text-white transition hover:bg-zinc-600" type="button">
-              <svg lucideGift class="size-4" aria-hidden="true"></svg>
-              Get Nitro
-            </button>
-            <button class="flex h-8 cursor-pointer items-center justify-center gap-2 rounded-md bg-zinc-700 px-3 text-xs font-black text-white transition hover:bg-zinc-600" type="button">
-              <svg lucideUsers class="size-4" aria-hidden="true"></svg>
-              Shop
-            </button>
-          </div>
-        </section>
+        @if (variant() === 'footer') {
+          <section class="profile-boost-card mt-3 rounded-md p-2 shadow-lg shadow-indigo-500/20" aria-label="Profile boost prompt">
+            <div class="mb-2 flex items-center justify-between gap-3">
+              <p class="text-sm font-medium text-white">Amp up your profile</p>
+              <button class="grid size-6 cursor-pointer place-items-center rounded text-zinc-400 transition hover:bg-white/10 hover:text-white" type="button" aria-label="Dismiss profile boost prompt">
+                <svg lucideX class="size-4" aria-hidden="true"></svg>
+              </button>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <button class="flex h-8 cursor-pointer items-center justify-center gap-2 rounded-md bg-zinc-700 px-3 text-xs font-black text-white transition hover:bg-zinc-600" type="button">
+                <svg lucideGift class="size-4" aria-hidden="true"></svg>
+                Get Nitro
+              </button>
+              <button class="flex h-8 cursor-pointer items-center justify-center gap-2 rounded-md bg-zinc-700 px-3 text-xs font-black text-white transition hover:bg-zinc-600" type="button">
+                <svg lucideUsers class="size-4" aria-hidden="true"></svg>
+                Shop
+              </button>
+            </div>
+          </section>
+        } @else if (!isSelf()) {
+          <p class="mt-3 text-sm font-medium text-zinc-400">
+            {{ profile().mutualFriends ? profile().mutualFriends + ' Mutual Friend' + (profile().mutualFriends === 1 ? '' : 's') + ' ' : '' }}@if (profile().mutualFriends) { &bull; } {{ profile().mutualServers }} Mutual Server{{ profile().mutualServers === 1 ? '' : 's' }}
+          </p>
+          <label class="mt-5 flex h-12 items-center gap-3 rounded-lg border border-white/10 bg-zinc-900/30 px-3 text-zinc-400">
+            <span class="sr-only">Message {{ displayName() }}</span>
+            <input #profileDirectMessageInput class="min-w-0 flex-1 bg-transparent text-sm font-medium text-zinc-100 outline-none placeholder:text-zinc-400" [placeholder]="'Message @' + displayName()" (keydown)="handleDirectMessageKeydown($event, profileDirectMessageInput)" />
+            <svg lucideSmile class="size-5 shrink-0 text-zinc-400" aria-hidden="true"></svg>
+          </label>
+        }
 
         <!-- member-list popovers are simpler than the footer popover. -->
-        @if (variant() === 'member-list') {
+        @if (variant() !== 'footer') {
           @if (isSelf()) {
             <button class="mt-4 flex h-9 w-full cursor-pointer items-center justify-center gap-2 rounded-md bg-indigo-500 px-4 text-sm font-bold text-white transition hover:bg-indigo-400" type="button">
               <svg lucidePencil class="size-4" aria-hidden="true"></svg>

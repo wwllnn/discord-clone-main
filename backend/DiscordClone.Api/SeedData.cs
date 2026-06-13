@@ -63,6 +63,46 @@ static class SeedData
         new() { ServerId = "local-community", Name = "Meeting Room", SortOrder = 2 }
     ];
 
+    public static readonly ServerMember[] ServerMembers =
+    [
+        new() { ServerId = "gaming", UserId = "will-harper", SortOrder = 1 },
+        new() { ServerId = "gaming", UserId = "maya-chen", SortOrder = 2 },
+        new() { ServerId = "gaming", UserId = "casey-brooks", SortOrder = 3 },
+        new() { ServerId = "gaming", UserId = "riley-johnson", SortOrder = 4 },
+        new() { ServerId = "gaming", UserId = "jordan-lee", SortOrder = 5 },
+        new() { ServerId = "gaming", UserId = "priya-shah", SortOrder = 6 },
+        new() { ServerId = "gaming", UserId = "sam-rivera", SortOrder = 7 },
+        new() { ServerId = "friends", UserId = "will-harper", SortOrder = 1 },
+        new() { ServerId = "friends", UserId = "maya-chen", SortOrder = 2 },
+        new() { ServerId = "friends", UserId = "sam-rivera", SortOrder = 3 },
+        new() { ServerId = "friends", UserId = "alex-kim", SortOrder = 4 },
+        new() { ServerId = "friends", UserId = "taylor-nguyen", SortOrder = 5 },
+        new() { ServerId = "friends", UserId = "morgan-patel", SortOrder = 6 },
+        new() { ServerId = "study-group", UserId = "will-harper", SortOrder = 1 },
+        new() { ServerId = "study-group", UserId = "maya-chen", SortOrder = 2 },
+        new() { ServerId = "study-group", UserId = "alex-kim", SortOrder = 3 },
+        new() { ServerId = "study-group", UserId = "drew-walker", SortOrder = 4 },
+        new() { ServerId = "study-group", UserId = "morgan-patel", SortOrder = 5 },
+        new() { ServerId = "study-group", UserId = "priya-shah", SortOrder = 6 },
+        new() { ServerId = "school-club", UserId = "will-harper", SortOrder = 1 },
+        new() { ServerId = "school-club", UserId = "maya-chen", SortOrder = 2 },
+        new() { ServerId = "school-club", UserId = "avery-thompson", SortOrder = 3 },
+        new() { ServerId = "school-club", UserId = "taylor-nguyen", SortOrder = 4 },
+        new() { ServerId = "school-club", UserId = "jordan-lee", SortOrder = 5 },
+        new() { ServerId = "artists-creators", UserId = "will-harper", SortOrder = 1 },
+        new() { ServerId = "artists-creators", UserId = "maya-chen", SortOrder = 2 },
+        new() { ServerId = "artists-creators", UserId = "sam-rivera", SortOrder = 3 },
+        new() { ServerId = "artists-creators", UserId = "taylor-nguyen", SortOrder = 4 },
+        new() { ServerId = "artists-creators", UserId = "blake-santos", SortOrder = 5 },
+        new() { ServerId = "artists-creators", UserId = "riley-johnson", SortOrder = 6 },
+        new() { ServerId = "local-community", UserId = "will-harper", SortOrder = 1 },
+        new() { ServerId = "local-community", UserId = "maya-chen", SortOrder = 2 },
+        new() { ServerId = "local-community", UserId = "jordan-lee", SortOrder = 3 },
+        new() { ServerId = "local-community", UserId = "avery-thompson", SortOrder = 4 },
+        new() { ServerId = "local-community", UserId = "drew-walker", SortOrder = 5 },
+        new() { ServerId = "local-community", UserId = "blake-santos", SortOrder = 6 }
+    ];
+
     public static readonly MemberProfile[] Members =
     [
         new() { Id = "maya-chen", Name = "maya", Username = "mayachen", Role = "Offline", Status = "offline", About = "A seeded friend used to test the Friends and Direct Messages screens.", MemberSince = "Mar 2025", MutualServers = 3, MutualFriends = 4, SortOrder = 1 },

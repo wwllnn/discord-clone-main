@@ -1,11 +1,11 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthUser } from '../models/auth.model';
 import { ChatMessage } from '../models/message.model';
 import { ChannelMessageRepository } from '../repositories/channel-message.repository';
 import { HttpClient } from '@angular/common/http';
 import { apiBaseUrl } from './api-url';
 import { ChatHubService } from './chat-hub';
-import { Auth } from './auth';
 
 @Injectable({
   providedIn: 'root',
@@ -20,20 +20,20 @@ export class Message {
 
   private readonly http = inject(HttpClient);
   private readonly chatHub = inject(ChatHubService);
-  private readonly auth = inject(Auth);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly apiBaseUrl = apiBaseUrl();
   private readonly pageSize = 30;
   private readonly fullyLoadedThreadKeys = new Set<string>();
   private readonly loadingOlderThreadKeys = new Set<string>();
   private currentChannel: { serverId: string; channelName: string } | null = null;
 
-  constructor() {
-    this.chatHub.channelMessage$.subscribe((message) => {
-      // Skip messages we sent — the HTTP response already handled them.
-      if (message.authorId === this.auth.currentUser()?.id) return;
+  // Property-level subscription with automatic cleanup
+  private subscription = this.chatHub.channelMessage$
+    .pipe(takeUntilDestroyed(this.destroyRef))
+    .subscribe((message) => {
+      // Always upsert to ensure reaction updates propagate, even for messages we authored.
       this.upsertMessage(message);
     });
-  }
 
   messagesForChannel(serverId: string, channelName: string) {
     // Messages are scoped by both server and channel.

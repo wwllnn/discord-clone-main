@@ -1,4 +1,5 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpClient } from '@angular/common/http';
 import { AuthUser } from '../models/auth.model';
 import { DirectConversationMessages, DirectMessage } from '../models/message.model';
@@ -16,8 +17,11 @@ export class DirectMessageService {
   private readonly http = inject(HttpClient);
   private readonly chatHub = inject(ChatHubService);
   private readonly auth = inject(Auth);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly messageState = signal<DirectMessage[]>(this.repository.loadMessages());
   private readonly conversationIdByUserId = signal<Record<string, number>>({});
+  private readonly unreadCountByUserId = signal<Record<string, number>>({});
+  private readonly latestUnreadUserId = signal<string | null>(null);
   private nextMessageId = this.nextId(this.messageState());
   private nextTemporaryConversationId = -1;
   private readonly apiBaseUrl = apiBaseUrl();
@@ -27,15 +31,29 @@ export class DirectMessageService {
   private currentConversationId: number | null = null;
 
   readonly messages = this.messageState.asReadonly();
+  readonly unreadDirectMessageCount = computed(() => {
+    return Object.values(this.unreadCountByUserId()).reduce((total, count) => total + count, 0);
+  });
+  readonly latestUnreadDirectMessageUserId = this.latestUnreadUserId.asReadonly();
 
-  constructor() {
-    this.chatHub.directMessage$.subscribe((message) => {
+  // Property-level subscription with automatic cleanup
+  private subscription = this.chatHub.directMessage$
+    .pipe(takeUntilDestroyed(this.destroyRef))
+    .subscribe((message) => {
+      // Always upsert to ensure reaction updates propagate, even for messages we authored.
       const currentUserId = this.auth.currentUser()?.id;
-      // Skip messages we sent — the HTTP response already handled them.
-      if (message.authorId === currentUserId) return;
-      this.upsertMessage({ ...message, mine: false });
-    });
-  }
+      const fromCurrentUser = message.authorId === currentUserId;
+
+      if (!fromCurrentUser) {
+        this.saveConversationIdForUser(message.authorId, message.conversationId);
+      }
+
+      this.upsertMessage({ ...message, mine: fromCurrentUser });
+
+      if (!fromCurrentUser && message.conversationId !== this.currentConversationId) {
+        this.incrementUnread(message.authorId);
+      }
+    })
 
   messagesForUser(otherUserId: string | null) {
     // No selected user means there is no DM thread to show.
@@ -54,6 +72,29 @@ export class DirectMessageService {
 
   messageCountForUser(otherUserId: string) {
     return this.messagesForUser(otherUserId).length;
+  }
+
+  unreadCountForUser(otherUserId: string) {
+    return this.unreadCountByUserId()[otherUserId] ?? 0;
+  }
+
+  clearUnreadForUser(otherUserId: string) {
+    this.unreadCountByUserId.update((counts) => {
+      const { [otherUserId]: _removedCount, ...remainingCounts } = counts;
+      return remainingCounts;
+    });
+
+    if (this.latestUnreadUserId() === otherUserId) {
+      const remainingEntries = Object.entries(this.unreadCountByUserId());
+      this.latestUnreadUserId.set(remainingEntries.at(-1)?.[0] ?? null);
+    }
+  }
+
+  clearActiveConversation() {
+    if (this.currentConversationId !== null) {
+      this.chatHub.leaveConversation(this.currentConversationId);
+      this.currentConversationId = null;
+    }
   }
 
   addMessage(otherUserId: string | null, text: string, author: AuthUser) {
@@ -137,6 +178,7 @@ export class DirectMessageService {
           this.chatHub.joinConversation(response.conversationId);
         }
 
+        this.clearUnreadForUser(otherUserId);
         afterLoad?.();
       },
       error: () => afterLoad?.(),
@@ -251,6 +293,14 @@ export class DirectMessageService {
     }
 
     this.fullyLoadedUserIds.delete(otherUserId);
+  }
+
+  private incrementUnread(otherUserId: string) {
+    this.unreadCountByUserId.update((counts) => ({
+      ...counts,
+      [otherUserId]: (counts[otherUserId] ?? 0) + 1,
+    }));
+    this.latestUnreadUserId.set(otherUserId);
   }
 
   private conversationIdForUser(otherUserId: string) {

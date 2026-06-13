@@ -50,6 +50,17 @@ type ParsedMessageTime = {
   dateKey: string;
   minutes: number;
 };
+type ServerInvitePreview = {
+  link: string;
+  serverId: string;
+  serverName: string;
+  memberCount: number;
+  initials: string;
+};
+export type ProfileOpenRequest = {
+  memberId: string;
+  anchor: DOMRect;
+};
 
 @Component({
   selector: 'app-message-pane',
@@ -102,7 +113,8 @@ export class MessagePane {
 
   readonly inviteModalOpened = output<void>();
   readonly downloadModalOpened = output<void>();
-  readonly profileOpened = output<string>();
+  readonly profileOpened = output<ProfileOpenRequest>();
+  readonly serverInviteJoined = output<{ serverId: string; serverName: string }>();
 
   readonly messagePaneReady = signal(false);
   readonly messages = computed(() => this.messageService.messagesForChannel(this.serverId(), this.channel().name));
@@ -250,6 +262,14 @@ export class MessagePane {
     this.directMessageService.toggleReaction(messageId, emoji, currentUser.id);
   }
 
+  reactToMessageFromToolbar(event: MouseEvent, messageId: number, emoji: string) {
+    this.reactToMessage(messageId, emoji);
+
+    if (event.currentTarget instanceof HTMLElement) {
+      event.currentTarget.blur();
+    }
+  }
+
   reactToMessageFromMenu(messageId: number, emoji: string) {
     this.reactToMessage(messageId, emoji);
     this.closeMessageMenu();
@@ -332,6 +352,29 @@ export class MessagePane {
     this.closeMessageMenu();
   }
 
+  displayMessageText(text: string) {
+    return text.replace(/\n::server-invite:[^:\n]+:[^:\n]+::\s*$/u, '');
+  }
+
+  serverInvitePreview(text: string): ServerInvitePreview | null {
+    const linkMatch = text.match(/https:\/\/discord\.gg\/[A-Za-z0-9]+/u);
+    const inviteMatch = text.match(/\n::server-invite:([^:\n]+):([^:\n]+)(?::(\d+))?::\s*$/u);
+
+    if (!linkMatch || !inviteMatch) {
+      return null;
+    }
+
+    const serverName = decodeURIComponent(inviteMatch[2]);
+
+    return {
+      link: linkMatch[0],
+      serverId: decodeURIComponent(inviteMatch[1]),
+      serverName,
+      memberCount: Number(inviteMatch[3] ?? 1),
+      initials: this.serverInitials(serverName),
+    };
+  }
+
   @HostListener('document:click')
   closeMenusFromDocument() {
     this.closeMessageMenu();
@@ -348,10 +391,11 @@ export class MessagePane {
     this.cancelDelete();
   }
 
-  openProfile(memberId: string) {
-    if (this.memberService.memberById(memberId)) {
-      this.profileOpened.emit(memberId);
-    }
+  openProfile(event: MouseEvent, memberId: string) {
+    this.profileOpened.emit({
+      memberId,
+      anchor: (event.currentTarget as HTMLElement).getBoundingClientRect(),
+    });
   }
 
   // Returns just the clock portion of a stored time string (e.g. "9:42 AM").
@@ -475,6 +519,23 @@ export class MessagePane {
       : naturalRight;
 
     return { top, right };
+  }
+
+  private serverInitials(serverName: string) {
+    const words = serverName
+      .split(/\s+/)
+      .map((word) => word.replace(/[^a-zA-Z0-9]/g, ''))
+      .filter(Boolean);
+
+    if (words.length === 0) {
+      return 's';
+    }
+
+    if (words.length === 1) {
+      return words[0].slice(0, 2).toLowerCase();
+    }
+
+    return words.slice(0, 2).map((word) => word[0]).join('').toLowerCase();
   }
 
   private groupMessages<TMessage extends MessageLike>(messages: TMessage[]): GroupedMessage<TMessage>[] {

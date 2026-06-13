@@ -1,0 +1,72 @@
+<div class="absolute inset-0 z-50 grid cursor-pointer place-items-center overflow-y-auto bg-black/70 px-4 py-6" (click)="closed.emit()">
+  <section class="w-full max-w-[480px] cursor-default rounded-xl border border-white/10 bg-zinc-800 p-5 shadow-2xl shadow-black/60" role="dialog" aria-modal="true" aria-label="Download App" (click)="$event.stopPropagation()">
+    <header class="mb-6 flex items-center justify-between gap-4">
+      <h2 class="text-xl font-bold">Download App</h2>
+      <button class="grid size-9 cursor-pointer place-items-center rounded text-zinc-400 transition hover:bg-white/10 hover:text-white" (click)="closed.emit()" aria-label="Close download menu">
+        <svg lucideX class="size-5" aria-hidden="true"></svg>
+      </button>
+    </header>
+
+    <p class="mb-4 text-sm font-medium text-zinc-400">Get Discord at Home</p>
+
+    <div class="grid gap-3 sm:grid-cols-3">
+      <article class="rounded-lg border border-white/10 bg-white/5 p-3 text-center">
+        <div class="mx-auto grid size-20 place-items-center rounded-full bg-zinc-300 text-zinc-900">
+          <span class="text-center text-lg font-semibold leading-none">mac<br /><span class="text-3xl">OS</span></span>
+        </div>
+        <h3 class="mt-3 text-lg font-bold">MacOS</h3>
+        <button class="mt-2 w-full cursor-pointer rounded bg-indigo-500 px-3 py-2 text-xs font-bold text-white transition hover:bg-indigo-700">Download</button>
+      </article>
+
+      <article class="rounded-lg border border-white/10 bg-white/5 p-3 text-center">
+        <div class="mx-auto grid size-20 grid-cols-2 gap-1 p-2">
+          <span class="bg-zinc-300"></span>
+          <span class="bg-zinc-300"></span>
+          <span class="bg-zinc-300"></span>
+          <span class="bg-zinc-300"></span>
+        </div>
+        <h3 class="mt-3 text-lg font-bold">Windows</h3>
+        <button class="mt-2 w-full cursor-pointer rounded bg-indigo-500 px-3 py-2 text-xs font-bold text-white transition hover:bg-indigo-700">Download</button>
+      </article>
+
+      <article class="rounded-lg border border-white/10 bg-white/5 p-3 text-center">
+        <div class="mx-auto grid size-20 place-items-center text-5xl text-zinc-300">
+          Tux
+        </div>
+        <h3 class="mt-3 text-lg font-bold">Linux</h3>
+        <button class="mt-2 flex w-full cursor-pointer items-center justify-center gap-1 rounded bg-indigo-500 px-3 py-2 text-xs font-bold text-white transition hover:bg-indigo-700">
+          <span>Download</span>
+          <svg lucideChevronDown class="size-3.5" aria-hidden="true"></svg>
+        </button>
+      </article>
+    </div>
+
+    <p class="mb-4 mt-8 text-sm font-medium text-zinc-400">Or on the go</p>
+
+    <div class="grid gap-3 sm:grid-cols-2">
+      <article class="rounded-lg border border-indigo-400 bg-indigo-950 p-3 text-center">
+        <svg lucideApple class="mx-auto size-20 fill-indigo-400 text-indigo-400" aria-hidden="true"></svg>
+        <h3 class="mt-3 text-lg font-bold">Apple iOS</h3>
+        <button class="mt-2 w-full cursor-pointer rounded bg-indigo-500 px-3 py-2 text-xs font-bold text-white transition hover:bg-indigo-700">Download</button>
+      </article>
+
+      <article class="rounded-lg border border-white/10 bg-white/5 p-3 text-center">
+        <div class="mx-auto flex size-20 flex-col items-center justify-end">
+          <div class="relative h-10 w-20 rounded-t-full bg-zinc-300">
+            <span class="absolute -top-4 left-5 h-5 w-0.5 -rotate-[25deg] rounded-full bg-zinc-300"></span>
+            <span class="absolute -top-4 right-5 h-5 w-0.5 rotate-[25deg] rounded-full bg-zinc-300"></span>
+            <span class="absolute bottom-4 left-5 size-1.5 rounded-full bg-zinc-800"></span>
+            <span class="absolute bottom-4 right-5 size-1.5 rounded-full bg-zinc-800"></span>
+          </div>
+        </div>
+        <h3 class="mt-3 text-lg font-bold">Android</h3>
+        <button class="mt-2 w-full cursor-pointer rounded bg-indigo-500 px-3 py-2 text-xs font-bold text-white transition hover:bg-indigo-700">Download</button>
+      </article>
+    </div>
+
+    <p class="mt-6 text-xs font-medium text-zinc-100">
+      Want some of that fresh off-the-vine Discord?
+      <button class="cursor-pointer text-sky-400 hover:underline">Get the public test build.</button>
+    </p>
+  </section>
+</div>

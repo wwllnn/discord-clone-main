@@ -1,0 +1,124 @@
+<div class="flex-1 overflow-y-auto p-0">
+  <div class="h-full">
+    <div class="grid min-h-full grid-cols-1 lg:grid-cols-[minmax(0,1fr)_356px]">
+      <section class="min-w-0 border-r border-zinc-800 px-7 py-5">
+        @if (filter() !== 'add') {
+          <label class="flex h-10 max-w-[506px] items-center gap-3 rounded-lg border border-white/10 bg-zinc-950 px-3 text-zinc-400">
+            <span class="sr-only">Search friends</span>
+            <svg lucideSearch class="size-5 shrink-0" aria-hidden="true"></svg>
+            <input class="min-w-0 flex-1 bg-transparent text-sm font-medium text-zinc-100 outline-none placeholder:text-zinc-400" placeholder="Search" />
+          </label>
+
+          @if (filter() === 'pending') {
+            <h3 class="mt-6 text-sm font-black text-white">Received - {{ pendingFriendRequestCount() }}</h3>
+            <div class="mt-4 border-t border-white/10">
+              @for (request of pendingRequests(); track request.id) {
+                <div class="group flex min-h-16 w-full items-center gap-3 border-b border-transparent text-left transition hover:bg-white/5">
+                  <span class="grid size-10 shrink-0 place-items-center overflow-hidden rounded-full text-xs font-black text-zinc-950" [ngClass]="friendRequestAvatarClass(request)">
+                    @if (request.fromAvatarDataUrl) {
+                      <img class="size-full object-cover" [src]="request.fromAvatarDataUrl" [alt]="request.fromName + ' avatar'" />
+                    } @else {
+                      {{ friendRequestInitials(request) }}
+                    }
+                  </span>
+                  <span class="min-w-0 flex-1">
+                    <span class="block truncate text-sm font-bold text-white">{{ request.fromName }}</span>
+                    <span class="block truncate text-sm font-semibold text-zinc-400">{{ request.fromUsername }}</span>
+                  </span>
+                  <button class="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full bg-zinc-800 text-emerald-300 transition hover:bg-emerald-500 hover:text-white" type="button" (click)="acceptFriendRequest(request.id)" [attr.aria-label]="'Accept friend request from ' + request.fromName">
+                    <svg lucideCheck class="size-5" aria-hidden="true"></svg>
+                  </button>
+                  <button class="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full bg-zinc-800 text-zinc-300 transition hover:bg-rose-500 hover:text-white" type="button" (click)="declineFriendRequest(request.id)" [attr.aria-label]="'Decline friend request from ' + request.fromName">
+                    <svg lucideX class="size-5" aria-hidden="true"></svg>
+                  </button>
+                </div>
+              } @empty {
+                <div class="py-10 text-sm font-semibold text-zinc-400">
+                  No pending friend requests.
+                </div>
+              }
+            </div>
+          } @else {
+            <h3 class="mt-6 text-sm font-black text-white">{{ friendListTitle() }}</h3>
+            <div class="mt-4 border-t border-white/10">
+              @for (friend of visibleFriends(); track friend.id) {
+                <button class="group flex h-16 w-full cursor-pointer items-center gap-3 border-b border-transparent text-left transition hover:bg-white/5" (click)="openDirectMessage(friend.id)">
+                  <span class="relative grid size-9 shrink-0 place-items-center rounded-full text-xs font-black text-zinc-950" [ngClass]="memberAvatarClass(friend)">
+                    {{ memberInitials(friend) }}
+                    <span class="absolute -bottom-0.5 -right-0.5 size-3 rounded-full border-2 border-zinc-900" [ngClass]="{
+                      'bg-emerald-400': friend.status === 'online',
+                      'bg-amber-400': friend.status === 'idle',
+                      'bg-zinc-500': friend.status === 'offline'
+                    }"></span>
+                  </span>
+                  <span class="min-w-0 flex-1">
+                    <span class="block truncate text-sm font-bold text-white">{{ friend.name }}</span>
+                    <span class="block truncate text-sm font-bold capitalize text-zinc-500">{{ friend.status }}</span>
+                  </span>
+                  <span class="grid size-9 place-items-center rounded-full text-zinc-400 transition group-hover:bg-zinc-800 group-hover:text-white">
+                    <svg lucideMessageSquareText class="size-5" aria-hidden="true"></svg>
+                  </span>
+                  <span class="grid size-9 place-items-center rounded-full text-zinc-400 transition group-hover:bg-zinc-800 group-hover:text-white">
+                    <span class="text-xl leading-none">...</span>
+                  </span>
+                </button>
+              } @empty {
+                <div class="py-10 text-sm font-semibold text-zinc-400">
+                  {{ filter() === 'online' ? 'No friends are online right now.' : filter() === 'blocked' ? 'You have no blocked users.' : 'No friends yet.' }}
+                </div>
+              }
+            </div>
+          }
+        } @else {
+          <div class="relative border-b border-white/10 pb-5">
+            <div class="max-w-xl">
+              <h3 class="text-xl font-black text-white">Add Friend</h3>
+              <p class="mt-1 text-sm font-medium text-zinc-100">You can add friends with their Discord username.</p>
+
+              <label class="mt-5 flex h-[54px] items-center gap-3 rounded-lg border border-sky-500 bg-zinc-950 px-3">
+                <span class="sr-only">Enter a username</span>
+                <input class="min-w-0 flex-1 bg-transparent text-base font-medium text-zinc-100 outline-none placeholder:text-zinc-500" [value]="addFriendUsername()" (input)="updateAddFriendUsername($event)" placeholder="Enter a username" />
+                <button class="shrink-0 cursor-pointer rounded-md bg-indigo-500 px-4 py-2 text-sm font-black text-indigo-200 transition hover:bg-indigo-400 disabled:cursor-not-allowed disabled:bg-indigo-900 disabled:text-zinc-500" type="button" [disabled]="!addFriendUsername().trim() || addFriendRequestSent() || addFriendRequestSending()" (click)="sendFriendRequest()">
+                  {{ addFriendRequestSending() ? 'Sending...' : addFriendRequestSent() ? 'Request Sent' : 'Send Friend Request' }}
+                </button>
+              </label>
+              @if (addFriendRequestError()) {
+                <p class="mt-2 text-sm font-semibold text-rose-400">{{ addFriendRequestError() }}</p>
+              }
+              @if (addFriendRequestSent()) {
+                <p class="mt-2 text-sm font-semibold text-emerald-400">Friend request sent.</p>
+              }
+            </div>
+
+            <div class="absolute right-10 top-0 hidden size-20 place-items-center rounded-2xl bg-indigo-500 text-4xl font-black shadow-lg shadow-black/20 lg:grid">
+              DC
+            </div>
+          </div>
+
+          <section class="py-6">
+            <h3 class="text-xl font-black text-white">Other Places to Make Friends</h3>
+            <p class="mt-2 max-w-xl text-base font-medium leading-6 text-zinc-100">
+              Don't have a username on hand? Check out our list of public servers that includes everything from gaming to cooking, music, anime and more.
+            </p>
+
+            <button class="mt-5 flex min-h-14 w-[270px] cursor-pointer items-center gap-4 rounded-lg border border-white/10 bg-zinc-800 px-4 text-left text-sm font-black text-white transition hover:bg-zinc-800" type="button">
+              <span class="grid size-9 shrink-0 place-items-center rounded-xl bg-emerald-500 text-white">
+                <svg lucideCompass class="size-5" aria-hidden="true"></svg>
+              </span>
+              <span class="min-w-0 flex-1 text-center leading-5">Explore Discoverable<br />Servers</span>
+              <svg lucideChevronRight class="size-5 shrink-0 text-zinc-400" aria-hidden="true"></svg>
+            </button>
+          </section>
+        }
+      </section>
+
+      <aside class="hidden px-4 py-5 lg:block">
+        <h3 class="text-xl font-black text-white">Active Now</h3>
+        <div class="mt-5 rounded-lg bg-zinc-800 px-7 py-8 text-center">
+          <p class="text-base font-black text-white">It's quiet for now...</p>
+          <p class="mt-2 text-sm leading-5 text-zinc-400">When a friend starts an activity like playing a game or hanging out on voice, we'll show it here!</p>
+        </div>
+      </aside>
+    </div>
+  </div>
+</div>

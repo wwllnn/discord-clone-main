@@ -1,5 +1,6 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
+import { seedServers } from '../data/seed-servers';
 import { Server } from '../models/server.model';
 import { ServerRepository } from '../repositories/server.repository';
 import { apiBaseUrl } from './api-url';
@@ -13,9 +14,10 @@ export class ServerService {
   private readonly http = inject(HttpClient);
   private readonly apiBaseUrl = apiBaseUrl();
   private readonly serverState = signal<Server[]>(this.repository.loadServers());
+  private lastReconciledServerKey: string | null = null;
 
   readonly servers = this.serverState.asReadonly();
-  readonly selectedServerId = signal('gaming');
+  readonly selectedServerId = signal(this.serverState()[0]?.id ?? 'gaming');
   readonly selectedServer = computed(() => {
     // computed keeps selectedServer in sync with selectedServerId.
     return this.servers().find((server) => server.id === this.selectedServerId()) ?? this.servers()[0];
@@ -49,7 +51,7 @@ export class ServerService {
     return server;
   }
 
-  reorderServers(draggedServerId: string, targetServerId: string) {
+  reorderServers(draggedServerId: string, targetServerId: string, position: 'before' | 'after') {
     if (draggedServerId === targetServerId) {
       return;
     }
@@ -68,7 +70,7 @@ export class ServerService {
         return servers;
       }
 
-      nextServers.splice(targetIndex + 1, 0, draggedServer);
+      nextServers.splice(position === 'before' ? targetIndex : targetIndex + 1, 0, draggedServer);
       const orderedServers = nextServers.map((server, index) => ({
         ...server,
         sortOrder: index + 1,
@@ -80,11 +82,103 @@ export class ServerService {
     });
   }
 
+  leaveServer(serverId: string) {
+    const currentServers = this.servers();
+
+    if (currentServers.length <= 1) {
+      return this.selectedServer();
+    }
+
+    const leavingIndex = currentServers.findIndex((server) => server.id === serverId);
+
+    if (leavingIndex === -1) {
+      return this.selectedServer();
+    }
+
+    const remainingServers = currentServers
+      .filter((server) => server.id !== serverId)
+      .map((server, index) => ({
+        ...server,
+        sortOrder: index + 1,
+      }));
+    const nextSelectedServer = remainingServers[Math.min(leavingIndex, remainingServers.length - 1)];
+
+    this.serverState.set(remainingServers);
+    this.repository.saveServers(remainingServers);
+    this.leaveServerInApi(serverId);
+    this.saveSortOrderToApi(remainingServers);
+
+    if (this.selectedServerId() === serverId) {
+      this.selectedServerId.set(nextSelectedServer.id);
+    }
+
+    return nextSelectedServer;
+  }
+
+  joinServer(serverId: string, fallbackName: string, afterJoin?: (server: Server) => void) {
+    const existingServer = this.servers().find((server) => server.id === serverId);
+
+    if (existingServer) {
+      this.selectedServerId.set(existingServer.id);
+      afterJoin?.(existingServer);
+      return;
+    }
+
+    this.http
+      .post<Server>(`${this.apiBaseUrl}/api/servers/${serverId}/members/me`, {}, { withCredentials: true })
+      .subscribe({
+        next: (server) => {
+          const nextServer: Server = {
+            id: server.id,
+            name: server.name || fallbackName,
+            iconDataUrl: server.iconDataUrl,
+            voiceChannels: server.voiceChannels,
+            sortOrder: this.servers().length + 1,
+          };
+
+          this.serverState.update((servers) => {
+            const joinedServers = [...servers, nextServer];
+            this.repository.saveServers(joinedServers);
+            return joinedServers;
+          });
+          this.selectedServerId.set(nextServer.id);
+          this.saveSortOrderToApi(this.servers());
+          afterJoin?.(nextServer);
+        },
+        error: () => undefined,
+      });
+  }
+
+  reconcileLeftSeedServersWithApi() {
+    const currentServerIds = new Set(this.servers().map((server) => server.id));
+    const currentServerKey = [...currentServerIds].sort().join('|');
+
+    if (this.lastReconciledServerKey === currentServerKey) {
+      return;
+    }
+
+    this.lastReconciledServerKey = currentServerKey;
+
+    for (const seedServer of seedServers) {
+      if (!currentServerIds.has(seedServer.id)) {
+        this.leaveServerInApi(seedServer.id);
+      }
+    }
+  }
+
   private saveSortOrderToApi(servers: Server[]) {
     const serverIds = servers.map((server) => server.id);
 
     this.http
       .put(`${this.apiBaseUrl}/api/servers/sort-order`, { serverIds })
+      .subscribe({
+        error: () => undefined,
+      });
+  }
+
+  private leaveServerInApi(serverId: string) {
+    this.http
+      .delete(`${this.apiBaseUrl}/api/servers/${serverId}/members/me`, { withCredentials: true })
       .subscribe({
         error: () => undefined,
       });

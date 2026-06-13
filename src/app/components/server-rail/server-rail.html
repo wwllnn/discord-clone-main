@@ -1,11 +1,30 @@
 <aside class="flex h-full min-h-0 w-full flex-col items-center gap-2 overflow-x-hidden overflow-y-auto border-r border-zinc-800 bg-zinc-950 px-0 py-3 sm:gap-3 sm:py-3 md:col-start-1 md:row-start-1">
   <!-- Outputs like friendsOpened.emit() tell the parent which rail button was clicked. -->
-  <button class="group relative flex h-10 w-full cursor-pointer items-center justify-center text-zinc-100 transition" [attr.data-active]="mainView() !== 'server'" (mouseenter)="showTooltip($event, 'Direct Messages')" (focus)="showTooltip($event, 'Direct Messages')" (mouseleave)="tooltipHidden.emit()" (blur)="tooltipHidden.emit()" (click)="friendsOpened.emit()" aria-label="Open friends and direct messages">
+  <button class="group relative flex h-10 w-full cursor-pointer items-center justify-center text-zinc-100 transition" [attr.data-active]="mainView() === 'friends' || mainView() === 'dm'" (mouseenter)="showTooltip($event, 'Direct Messages')" (focus)="showTooltip($event, 'Direct Messages')" (mouseleave)="tooltipHidden.emit()" (blur)="tooltipHidden.emit()" (click)="friendsOpened.emit()" aria-label="Open friends and direct messages">
     <span class="absolute left-0 top-1/2 h-2 w-1 -translate-y-1/2 rounded-r-full bg-white opacity-0 transition-all group-hover:h-4 group-hover:opacity-100 group-data-[active=true]:h-6 group-data-[active=true]:opacity-100"></span>
     <span class="grid size-10 place-items-center rounded-[14px] bg-zinc-800 shadow-lg shadow-black/20 transition group-hover:bg-indigo-500 group-hover:text-white group-data-[active=true]:bg-indigo-500">
       <svg lucideGamepad2 class="size-5" aria-hidden="true"></svg>
     </span>
+    @if (pendingFriendRequestCount() > 0) {
+      <span class="absolute right-2 top-0 grid min-w-4 place-items-center rounded-full bg-rose-500 px-1 text-[10px] font-black leading-4 text-white ring-2 ring-zinc-950">
+        {{ pendingFriendRequestCount() }}
+      </span>
+    }
   </button>
+
+  @if (unreadDirectMessageSender(); as sender) {
+    <button class="group relative flex h-10 w-full cursor-pointer items-center justify-center text-xs font-semibold text-zinc-950 transition hover:text-zinc-950" (mouseenter)="showTooltip($event, sender.name)" (focus)="showTooltip($event, sender.name)" (mouseleave)="tooltipHidden.emit()" (blur)="tooltipHidden.emit()" (click)="unreadDirectMessageOpened.emit(sender.id)" [attr.aria-label]="'Open unread direct message from ' + sender.name">
+      <span class="absolute left-0 top-1/2 h-2 w-1 -translate-y-1/2 rounded-r-full bg-white opacity-100 transition-all group-hover:h-4"></span>
+      <span class="grid size-10 place-items-center rounded-full text-xs font-black shadow-lg shadow-black/20 ring-2 ring-zinc-950 transition group-hover:rounded-[14px]" [ngClass]="memberAvatarClass(sender)">
+        {{ memberInitials(sender) }}
+      </span>
+      @if (unreadDirectMessageCount() > 0) {
+        <span class="absolute right-2 top-0 grid min-w-4 place-items-center rounded-full bg-rose-500 px-1 text-[10px] font-black leading-4 text-white ring-2 ring-zinc-950">
+          {{ unreadDirectMessageCount() }}
+        </span>
+      }
+    </button>
+  }
 
   <div class="h-px w-8 rounded-full bg-zinc-700"></div>
 
@@ -13,7 +32,7 @@
   @for (server of servers(); track server.id) {
     <button class="group relative flex h-10 w-full cursor-pointer items-center justify-center text-xs font-semibold text-zinc-300 transition hover:text-white" [attr.data-active]="mainView() === 'server' && server.id === selectedServerId()" [attr.aria-label]="'Open server ' + server.name" (dragover)="showDropAfterIndicator($event, server.id)" (drop)="dropServer($event, server.id)" (mouseenter)="showTooltip($event, server.name)" (focus)="showTooltip($event, server.name)" (mouseleave)="tooltipHidden.emit()" (blur)="tooltipHidden.emit()" (click)="serverSelected.emit(server.id)">
       @if (dropIndicatorTargetId() === server.id) {
-        <span class="pointer-events-none absolute bottom-[-7px] left-[15px] right-[15px] z-10 h-0.5 rounded-full bg-emerald-400 shadow-md shadow-emerald-400/40"></span>
+        <span class="pointer-events-none absolute left-[15px] right-[15px] z-10 h-0.5 rounded-full bg-emerald-400 shadow-md shadow-emerald-400/40" [ngClass]="dropIndicatorPosition() === 'before' ? 'top-[-7px]' : 'bottom-[-7px]'"></span>
       }
       <span class="absolute left-0 top-1/2 h-2 w-1 -translate-y-1/2 rounded-r-full bg-white opacity-0 transition-all group-hover:h-4 group-hover:opacity-100 group-data-[active=true]:h-6 group-data-[active=true]:opacity-100"></span>
       <span class="grid size-10 cursor-grab place-items-center overflow-hidden rounded-[14px] bg-zinc-800 transition active:cursor-grabbing group-hover:bg-indigo-500 group-data-[active=true]:bg-indigo-500" draggable="true" (dragstart)="startServerDrag($event, server.id)" (dragend)="clearServerDragState()">
@@ -34,9 +53,9 @@
     </span>
   </button>
 
-  <button class="group relative flex h-10 w-full cursor-pointer items-center justify-center text-zinc-200 transition hover:text-white" (mouseenter)="showTooltip($event, 'Discover')" (focus)="showTooltip($event, 'Discover')" (mouseleave)="tooltipHidden.emit()" (blur)="tooltipHidden.emit()" aria-label="Explore discoverable servers">
-    <span class="absolute left-0 top-1/2 h-2 w-1 -translate-y-1/2 rounded-r-full bg-white opacity-0 transition-all group-hover:h-4 group-hover:opacity-100"></span>
-    <span class="grid size-10 place-items-center rounded-[14px] bg-zinc-800 transition group-hover:bg-zinc-800">
+  <button class="group relative flex h-10 w-full cursor-pointer items-center justify-center text-zinc-200 transition hover:text-white" [attr.data-active]="mainView() === 'discover'" (mouseenter)="showTooltip($event, 'Discover')" (focus)="showTooltip($event, 'Discover')" (mouseleave)="tooltipHidden.emit()" (blur)="tooltipHidden.emit()" (click)="discoveryOpened.emit()" aria-label="Explore discoverable servers">
+    <span class="absolute left-0 top-1/2 h-2 w-1 -translate-y-1/2 rounded-r-full bg-white opacity-0 transition-all group-hover:h-4 group-hover:opacity-100 group-data-[active=true]:h-6 group-data-[active=true]:opacity-100"></span>
+    <span class="grid size-10 place-items-center rounded-[14px] bg-zinc-800 transition group-hover:bg-zinc-800 group-data-[active=true]:bg-indigo-500">
       <svg lucideCompass class="size-5" aria-hidden="true"></svg>
     </span>
   </button>

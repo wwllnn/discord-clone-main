@@ -1,14 +1,18 @@
 import { NgClass } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, ElementRef, HostListener, input, output, signal, viewChild } from '@angular/core';
-import { LucideCamera, LucideChevronRight, LucideCrown, LucideGamepad2, LucideGift, LucideImage, LucidePencil, LucidePlus, LucideTrash2, LucideUsers, LucideX } from '@lucide/angular';
+import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, HostListener, input, output, signal, viewChild } from '@angular/core';
+import { LucideCamera, LucideChevronRight, LucideCrown, LucideEllipsis, LucideGamepad2, LucideGift, LucideImage, LucidePencil, LucidePlus, LucideSmile, LucideTrash2, LucideUserCheck, LucideUsers, LucideX } from '@lucide/angular';
 import { MemberItem } from '../../models/member.model';
 import { DisplayPresence, presenceDotClass, presenceIcon, presenceLabel, presenceOptions, UserPresence } from '../../models/presence.model';
 
-type ProfilePopoverVariant = 'footer' | 'member-list';
+type ProfilePopoverVariant = 'footer' | 'member-list' | 'floating';
+export type ProfileDirectMessageSubmit = {
+  memberId: string;
+  text: string;
+};
 
 @Component({
   selector: 'app-profile-popover',
-  imports: [NgClass, LucideCamera, LucideChevronRight, LucideCrown, LucideGamepad2, LucideGift, LucideImage, LucidePencil, LucidePlus, LucideTrash2, LucideUsers, LucideX],
+  imports: [NgClass, LucideCamera, LucideChevronRight, LucideCrown, LucideEllipsis, LucideGamepad2, LucideGift, LucideImage, LucidePencil, LucidePlus, LucideSmile, LucideTrash2, LucideUserCheck, LucideUsers, LucideX],
   templateUrl: './profile-popover.html',
   styleUrl: './profile-popover.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -23,16 +27,37 @@ export class ProfilePopover {
   readonly thoughtText = input('Favorite anime lately?');
   readonly customThought = input(false);
   readonly avatarDataUrl = input<string | null>(null);
+  readonly removeFriendVisible = input(false);
   // Outputs keep this component reusable; the parent decides what to do.
   readonly presenceSelected = output<UserPresence>();
   readonly thoughtClicked = output<void>();
   readonly thoughtDeleted = output<void>();
   readonly switchAccountsClicked = output<void>();
   readonly avatarUploaded = output<string | null>();
+  readonly friendRemoved = output<string>();
+  readonly directMessageOpened = output<string>();
+  readonly directMessageSubmitted = output<ProfileDirectMessageSubmit>();
 
   readonly presenceOptions = presenceOptions;
   readonly avatarMenuOpen = signal(false);
+  readonly friendActionsMenuOpen = signal(false);
   private readonly fileInputRef = viewChild<ElementRef<HTMLInputElement>>('fileInput');
+  private readonly directMessageInputRef = viewChild<ElementRef<HTMLInputElement>>('profileDirectMessageInput');
+  private focusedProfileId: string | null = null;
+
+  constructor() {
+    effect(() => {
+      const input = this.directMessageInputRef()?.nativeElement;
+      const profile = this.profile();
+
+      if (!input || this.variant() === 'footer' || this.isSelf() || this.focusedProfileId === profile.id) {
+        return;
+      }
+
+      this.focusedProfileId = profile.id;
+      setTimeout(() => input.focus(), 0);
+    });
+  }
 
   toggleAvatarMenu(event: MouseEvent) {
     event.stopPropagation();
@@ -40,8 +65,9 @@ export class ProfilePopover {
   }
 
   @HostListener('document:click')
-  closeAvatarMenu() {
+  closeMenus() {
     this.avatarMenuOpen.set(false);
+    this.friendActionsMenuOpen.set(false);
   }
 
   triggerFileInput(event: MouseEvent) {
@@ -61,6 +87,36 @@ export class ProfilePopover {
     event.stopPropagation();
     this.avatarMenuOpen.set(false);
     this.avatarUploaded.emit(null);
+  }
+
+  toggleFriendActions(event: MouseEvent) {
+    event.stopPropagation();
+    this.friendActionsMenuOpen.update((open) => !open);
+  }
+
+  removeFriend(event: MouseEvent) {
+    event.stopPropagation();
+    this.friendActionsMenuOpen.set(false);
+    this.friendRemoved.emit(this.profile().id);
+  }
+
+  handleDirectMessageKeydown(event: KeyboardEvent, input: HTMLInputElement) {
+    if (event.key !== 'Enter' || event.shiftKey) {
+      return;
+    }
+
+    event.preventDefault();
+    const text = input.value.trim();
+
+    if (!text) {
+      return;
+    }
+
+    this.directMessageSubmitted.emit({
+      memberId: this.profile().id,
+      text,
+    });
+    input.value = '';
   }
 
   private resizeImage(file: File, maxW: number, maxH: number): Promise<string> {

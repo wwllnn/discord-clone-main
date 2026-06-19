@@ -2,7 +2,7 @@ import { computed, Injectable, signal } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
 import { DiscoveryView } from '../data/discovery';
 
-export type MainView = 'server' | 'friends' | 'dm' | 'discover';
+export type MainView = 'server' | 'friends' | 'dm' | 'discover' | 'events';
 
 @Injectable({ providedIn: 'root' })
 export class AppNavigation {
@@ -44,6 +44,11 @@ export class AppNavigation {
     this.discoveryView.set(view);
     this.mainView.set('discover');
     this.pushPath(`/discovery/${view}`);
+  }
+
+  openEvents(serverId: string) {
+    this.mainView.set('events');
+    this.pushPath(`/channels/${serverId}/events`);
   }
 
   resetToServer() {

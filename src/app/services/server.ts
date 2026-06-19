@@ -1,9 +1,17 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { DestroyRef, computed, inject, Injectable, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { seedServers } from '../data/seed-servers';
 import { Server } from '../models/server.model';
 import { ServerRepository } from '../repositories/server.repository';
 import { apiBaseUrl } from './api-url';
+import { ChatHubService } from './chat-hub';
+
+type ApiVoiceChannel = {
+  serverId: string;
+  name: string;
+  categoryId?: number | null;
+};
 
 @Injectable({
   providedIn: 'root',
@@ -12,6 +20,8 @@ export class ServerService {
   // This service owns the server list and selected server.
   private readonly repository = inject(ServerRepository);
   private readonly http = inject(HttpClient);
+  private readonly chatHub = inject(ChatHubService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly apiBaseUrl = apiBaseUrl();
   private readonly serverState = signal<Server[]>(this.repository.loadServers());
   private lastReconciledServerKey: string | null = null;
@@ -22,6 +32,14 @@ export class ServerService {
     // computed keeps selectedServer in sync with selectedServerId.
     return this.servers().find((server) => server.id === this.selectedServerId()) ?? this.servers()[0];
   });
+
+  constructor() {
+    this.chatHub.serverChannelsChanged$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((serverId) => {
+        this.loadVoiceChannelsForServer(serverId);
+      });
+  }
 
   selectServer(serverId: string) {
     if (this.servers().some((server) => server.id === serverId)) {
@@ -48,6 +66,7 @@ export class ServerService {
     });
 
     this.selectedServerId.set(server.id);
+    this.createServerInApi(server);
     return server;
   }
 
@@ -80,6 +99,66 @@ export class ServerService {
       this.saveSortOrderToApi(orderedServers);
       return orderedServers;
     });
+  }
+
+  updateServerIcon(serverId: string, iconDataUrl: string | null) {
+    this.http
+      .put<Server>(
+        `${this.apiBaseUrl}/api/servers/${serverId}/icon`,
+        { iconDataUrl },
+        { withCredentials: true },
+      )
+      .subscribe({
+        next: (updatedServer) => {
+          this.serverState.update((servers) => {
+            const nextServers = servers.map((server) =>
+              server.id === serverId
+                ? {
+                    ...server,
+                    iconDataUrl: updatedServer.iconDataUrl,
+                  }
+                : server,
+            );
+            this.repository.saveServers(nextServers);
+            return nextServers;
+          });
+        },
+        error: () => undefined,
+      });
+  }
+
+  updateServer(serverId: string, name: string, iconDataUrl: string | null, afterUpdate?: () => void) {
+    const trimmedName = name.trim();
+
+    if (!trimmedName) {
+      return;
+    }
+
+    this.http
+      .put<Server>(
+        `${this.apiBaseUrl}/api/servers/${serverId}`,
+        { name: trimmedName, iconDataUrl },
+        { withCredentials: true },
+      )
+      .subscribe({
+        next: (updatedServer) => {
+          this.serverState.update((servers) => {
+            const nextServers = servers.map((server) =>
+              server.id === serverId
+                ? {
+                    ...server,
+                    name: updatedServer.name,
+                    iconDataUrl: updatedServer.iconDataUrl,
+                  }
+                : server,
+            );
+            this.repository.saveServers(nextServers);
+            return nextServers;
+          });
+          afterUpdate?.();
+        },
+        error: () => undefined,
+      });
   }
 
   leaveServer(serverId: string) {
@@ -149,6 +228,121 @@ export class ServerService {
       });
   }
 
+  addVoiceChannel(serverId: string, channelName: string, afterCreate?: () => void) {
+    const name = channelName.trim();
+
+    if (!name) {
+      return;
+    }
+
+    const server = this.servers().find((server) => server.id === serverId);
+
+    if (server?.voiceChannels?.includes(name)) {
+      return;
+    }
+
+    this.http
+      .post<ApiVoiceChannel>(
+        `${this.apiBaseUrl}/api/servers/${serverId}/voice-channels`,
+        { name, categoryId: null },
+        { withCredentials: true },
+      )
+      .subscribe({
+        next: (channel) => {
+          this.upsertVoiceChannels(serverId, [channel.name]);
+          afterCreate?.();
+        },
+        error: () => undefined,
+      });
+  }
+
+  addVoiceChannelToCategory(
+    serverId: string,
+    channelName: string,
+    categoryId: number | null | undefined,
+    afterCreate?: () => void,
+  ) {
+    const name = channelName.trim();
+
+    if (!name) {
+      return;
+    }
+
+    const server = this.servers().find((server) => server.id === serverId);
+
+    if (server?.voiceChannels?.includes(name)) {
+      return;
+    }
+
+    this.http
+      .post<ApiVoiceChannel>(
+        `${this.apiBaseUrl}/api/servers/${serverId}/voice-channels`,
+        { name, categoryId: categoryId ?? null },
+        { withCredentials: true },
+      )
+      .subscribe({
+        next: (channel) => {
+          this.upsertVoiceChannels(serverId, [channel.name]);
+          afterCreate?.();
+        },
+        error: () => undefined,
+      });
+  }
+
+  renameVoiceChannel(serverId: string, oldName: string, newName: string, afterRename?: () => void) {
+    const name = newName.trim();
+    const previousName = oldName.trim();
+
+    if (!name || !previousName) {
+      return;
+    }
+
+    if (
+      name !== previousName &&
+      this.servers().some((server) => server.id === serverId && server.voiceChannels?.includes(name))
+    ) {
+      return;
+    }
+
+    this.http
+      .put<ApiVoiceChannel>(
+        `${this.apiBaseUrl}/api/servers/${serverId}/voice-channels/${encodeURIComponent(previousName)}`,
+        { name },
+        { withCredentials: true },
+      )
+      .subscribe({
+        next: (channel) => {
+          this.serverState.update((servers) => {
+            const nextServers = servers.map((server) =>
+              server.id === serverId
+                ? {
+                    ...server,
+                    voiceChannels: (server.voiceChannels ?? []).map((voiceChannel) =>
+                      voiceChannel === previousName ? channel.name : voiceChannel,
+                    ),
+                  }
+                : server,
+            );
+            this.repository.saveServers(nextServers);
+            return nextServers;
+          });
+          afterRename?.();
+        },
+        error: () => undefined,
+      });
+  }
+
+  loadVoiceChannelsForServer(serverId: string) {
+    this.http
+      .get<ApiVoiceChannel[]>(`${this.apiBaseUrl}/api/servers/${serverId}/voice-channels`, { withCredentials: true })
+      .subscribe({
+        next: (channels) => {
+          this.upsertVoiceChannels(serverId, channels.map((channel) => channel.name));
+        },
+        error: () => undefined,
+      });
+  }
+
   reconcileLeftSeedServersWithApi() {
     const currentServerIds = new Set(this.servers().map((server) => server.id));
     const currentServerKey = [...currentServerIds].sort().join('|');
@@ -166,6 +360,36 @@ export class ServerService {
     }
   }
 
+  refreshServerDetailsFromApi() {
+    this.http
+      .get<Server[]>(`${this.apiBaseUrl}/api/servers`, { withCredentials: true })
+      .subscribe({
+        next: (apiServers) => {
+          const apiServerById = new Map(apiServers.map((server) => [server.id, server]));
+
+          this.serverState.update((servers) => {
+            const nextServers = servers.map((server) => {
+              const apiServer = apiServerById.get(server.id);
+
+              if (!apiServer) {
+                return server;
+              }
+
+              return {
+                ...server,
+                name: apiServer.name,
+                iconDataUrl: apiServer.iconDataUrl ?? server.iconDataUrl,
+              };
+            });
+
+            this.repository.saveServers(nextServers);
+            return nextServers;
+          });
+        },
+        error: () => undefined,
+      });
+  }
+
   private saveSortOrderToApi(servers: Server[]) {
     const serverIds = servers.map((server) => server.id);
 
@@ -174,6 +398,40 @@ export class ServerService {
       .subscribe({
         error: () => undefined,
       });
+  }
+
+  private createServerInApi(server: Server) {
+    this.http
+      .post<Server>(
+        `${this.apiBaseUrl}/api/servers`,
+        {
+          id: server.id,
+          name: server.name,
+          iconDataUrl: server.iconDataUrl ?? null,
+        },
+        { withCredentials: true },
+      )
+      .subscribe({
+        error: () => undefined,
+      });
+  }
+
+  private upsertVoiceChannels(serverId: string, voiceChannels: string[]) {
+    this.serverState.update((servers) => {
+      const nextServers = servers.map((server) => {
+        if (server.id !== serverId) {
+          return server;
+        }
+
+        return {
+          ...server,
+          voiceChannels,
+        };
+      });
+
+      this.repository.saveServers(nextServers);
+      return nextServers;
+    });
   }
 
   private leaveServerInApi(serverId: string) {

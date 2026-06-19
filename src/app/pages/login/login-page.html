@@ -45,7 +45,7 @@
 
         <div class="mt-6 border-t border-white/10 pt-5">
           <p class="mb-3 text-xs font-black uppercase tracking-widest text-zinc-400">Quick login</p>
-          <div class="flex gap-2">
+          <div class="grid grid-cols-3 gap-2">
             <button class="flex h-9 flex-1 cursor-pointer items-center justify-center gap-2 rounded-md bg-zinc-600 text-sm font-bold text-white transition hover:bg-zinc-500 disabled:opacity-60" type="button" [disabled]="isLoading()" (click)="quickLogin('will@example.com')">
               <span class="grid size-6 shrink-0 place-items-center rounded-full bg-indigo-500 text-xs font-black">W</span>
               will
@@ -53,6 +53,10 @@
             <button class="flex h-9 flex-1 cursor-pointer items-center justify-center gap-2 rounded-md bg-zinc-600 text-sm font-bold text-white transition hover:bg-zinc-500 disabled:opacity-60" type="button" [disabled]="isLoading()" (click)="quickLogin('maya@example.com')">
               <span class="grid size-6 shrink-0 place-items-center rounded-full bg-rose-500 text-xs font-black">M</span>
               maya
+            </button>
+            <button class="flex h-9 flex-1 cursor-pointer items-center justify-center gap-2 rounded-md bg-zinc-600 text-sm font-bold text-white transition hover:bg-zinc-500 disabled:opacity-60" type="button" [disabled]="isLoading()" (click)="quickLogin('sam@example.com')">
+              <span class="grid size-6 shrink-0 place-items-center rounded-full bg-emerald-500 text-xs font-black">S</span>
+              sam
             </button>
           </div>
         </div>

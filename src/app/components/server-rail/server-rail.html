@@ -15,8 +15,12 @@
   @if (unreadDirectMessageSender(); as sender) {
     <button class="group relative flex h-10 w-full cursor-pointer items-center justify-center text-xs font-semibold text-zinc-950 transition hover:text-zinc-950" (mouseenter)="showTooltip($event, sender.name)" (focus)="showTooltip($event, sender.name)" (mouseleave)="tooltipHidden.emit()" (blur)="tooltipHidden.emit()" (click)="unreadDirectMessageOpened.emit(sender.id)" [attr.aria-label]="'Open unread direct message from ' + sender.name">
       <span class="absolute left-0 top-1/2 h-2 w-1 -translate-y-1/2 rounded-r-full bg-white opacity-100 transition-all group-hover:h-4"></span>
-      <span class="grid size-10 place-items-center rounded-full text-xs font-black shadow-lg shadow-black/20 ring-2 ring-zinc-950 transition group-hover:rounded-[14px]" [ngClass]="memberAvatarClass(sender)">
-        {{ memberInitials(sender) }}
+      <span class="relative grid size-10 place-items-center overflow-hidden rounded-full text-xs font-black shadow-lg shadow-black/20 ring-2 ring-zinc-950 transition group-hover:rounded-[14px]" [ngClass]="memberAvatarClass(sender)">
+        @if (sender.avatarDataUrl; as avatarUrl) {
+          <img class="absolute inset-0 size-full rounded-full object-cover transition group-hover:rounded-[14px]" [src]="avatarUrl" [alt]="sender.name + ' avatar'" />
+        } @else {
+          {{ memberInitials(sender) }}
+        }
       </span>
       @if (unreadDirectMessageCount() > 0) {
         <span class="absolute right-2 top-0 grid min-w-4 place-items-center rounded-full bg-rose-500 px-1 text-[10px] font-black leading-4 text-white ring-2 ring-zinc-950">
@@ -30,7 +34,7 @@
 
   <!-- @for repeats one server button for every server passed into this component. -->
   @for (server of servers(); track server.id) {
-    <button class="group relative flex h-10 w-full cursor-pointer items-center justify-center text-xs font-semibold text-zinc-300 transition hover:text-white" [attr.data-active]="mainView() === 'server' && server.id === selectedServerId()" [attr.aria-label]="'Open server ' + server.name" (dragover)="showDropAfterIndicator($event, server.id)" (drop)="dropServer($event, server.id)" (mouseenter)="showTooltip($event, server.name)" (focus)="showTooltip($event, server.name)" (mouseleave)="tooltipHidden.emit()" (blur)="tooltipHidden.emit()" (click)="serverSelected.emit(server.id)">
+    <button class="group relative flex h-10 w-full cursor-pointer items-center justify-center text-xs font-semibold text-zinc-300 transition hover:text-white" [attr.data-active]="(mainView() === 'server' || mainView() === 'events') && server.id === selectedServerId()" [attr.aria-label]="'Open server ' + server.name" (dragover)="showDropAfterIndicator($event, server.id)" (drop)="dropServer($event, server.id)" (mouseenter)="showTooltip($event, server.name)" (focus)="showTooltip($event, server.name)" (mouseleave)="tooltipHidden.emit()" (blur)="tooltipHidden.emit()" (click)="serverSelected.emit(server.id)">
       @if (dropIndicatorTargetId() === server.id) {
         <span class="pointer-events-none absolute left-[15px] right-[15px] z-10 h-0.5 rounded-full bg-emerald-400 shadow-md shadow-emerald-400/40" [ngClass]="dropIndicatorPosition() === 'before' ? 'top-[-7px]' : 'bottom-[-7px]'"></span>
       }

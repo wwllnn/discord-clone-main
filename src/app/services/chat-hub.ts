@@ -32,6 +32,8 @@ export class ChatHubService {
   readonly friendRequestDeclined$ = new Subject<number>();
   readonly friendRemoved$ = new Subject<string>();
   readonly serverMembersChanged$ = new Subject<string>();
+  readonly serverChannelsChanged$ = new Subject<string>();
+  readonly serverEventsChanged$ = new Subject<string>();
 
   private ensureConnected(): signalR.HubConnection {
     if (!this.connection) {
@@ -74,6 +76,14 @@ export class ChatHubService {
 
       this.connection.on('ServerMembersChanged', (serverId: string) => {
         this.serverMembersChanged$.next(serverId);
+      });
+
+      this.connection.on('ServerChannelsChanged', (serverId: string) => {
+        this.serverChannelsChanged$.next(serverId);
+      });
+
+      this.connection.on('ServerEventsChanged', (serverId: string) => {
+        this.serverEventsChanged$.next(serverId);
       });
 
       this.connection.onreconnected(() => {

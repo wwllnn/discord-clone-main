@@ -3,7 +3,7 @@
     'h-[560px] max-h-[calc(100dvh-48px)]': step() === 'template',
     'h-[356px] max-h-[calc(100dvh-48px)]': step() === 'audience',
     'h-[402px] max-h-[calc(100dvh-48px)]': step() === 'customize'
-  }" role="dialog" aria-modal="true" [attr.aria-label]="step() === 'template' ? 'Create Your Server' : step() === 'audience' ? 'Tell Us More About Your Server' : 'Customize Your Server'" (click)="$event.stopPropagation()">
+  }" role="dialog" aria-modal="true" [attr.aria-label]="mode() === 'edit' ? 'Edit Server' : step() === 'template' ? 'Create Your Server' : step() === 'audience' ? 'Tell Us More About Your Server' : 'Customize Your Server'" (click)="$event.stopPropagation()">
     @if (step() === 'template') {
       <div class="create-server-step flex min-h-0 flex-1 flex-col overflow-hidden">
         <header class="relative px-6 pb-4 pt-5 text-center">
@@ -126,9 +126,9 @@
     } @else {
       <div class="create-server-step flex min-h-0 flex-1 flex-col overflow-hidden">
         <header class="relative px-6 pb-5 pt-4 text-center">
-          <h2 class="text-2xl font-black leading-tight text-white">Customize Your Server</h2>
+          <h2 class="text-2xl font-black leading-tight text-white">{{ mode() === 'edit' ? 'Edit Server' : 'Customize Your Server' }}</h2>
           <p class="mx-auto mt-2 max-w-[384px] text-sm font-medium leading-5 text-zinc-100">
-            Give your new server a personality with a name and an icon. You can always change it later.
+            {{ mode() === 'edit' ? 'Change your server name and icon.' : 'Give your new server a personality with a name and an icon. You can always change it later.' }}
           </p>
           <button class="absolute right-3 top-3 grid size-9 cursor-pointer place-items-center rounded text-zinc-400 transition hover:bg-white/10 hover:text-white" (click)="closed.emit()" aria-label="Close create server menu">
             <svg lucideX class="size-5" aria-hidden="true"></svg>
@@ -139,7 +139,7 @@
           <label class="relative mx-auto grid size-20 cursor-pointer place-items-center overflow-hidden rounded-full border-2 border-dashed border-zinc-400 text-center text-zinc-300 transition hover:border-zinc-200 hover:text-white" aria-label="Upload server icon">
             <input class="sr-only" type="file" accept="image/*" (change)="uploadServerIcon($event)" />
             @if (iconDataUrl(); as iconUrl) {
-              <img class="absolute inset-0 size-full object-cover" [src]="iconUrl" alt="New server icon preview" />
+              <img class="absolute inset-0 size-full object-cover" [src]="iconUrl" alt="Server icon preview" />
               <span class="absolute inset-0 bg-black/20"></span>
             }
             <span class="absolute -right-1 -top-1 grid size-6 place-items-center rounded-full bg-indigo-500 text-white">
@@ -158,16 +158,18 @@
           <label class="mt-5 block text-sm font-black text-white" for="new-server-name">Server Name <span class="text-rose-400">*</span></label>
           <input id="new-server-name" class="mt-2 h-10 w-full rounded-lg border border-indigo-500 bg-zinc-800 px-3 text-sm text-white outline-none ring-2 ring-indigo-500/80 placeholder:text-zinc-500" [value]="serverName()" (input)="updateServerName($event)" />
 
-          <p class="mt-4 text-xs font-medium text-zinc-400">
-            By creating a server, you agree to Discord's
-            <button class="cursor-pointer font-bold text-sky-400 hover:underline">Community Guidelines</button>.
-          </p>
+          @if (mode() === 'create') {
+            <p class="mt-4 text-xs font-medium text-zinc-400">
+              By creating a server, you agree to Discord's
+              <button class="cursor-pointer font-bold text-sky-400 hover:underline">Community Guidelines</button>.
+            </p>
+          }
         </div>
 
         <footer class="mt-auto flex items-center justify-between px-3 pb-4 pt-2">
-          <button class="cursor-pointer text-sm font-bold text-white hover:underline" (click)="backStep()">Back</button>
+          <button class="cursor-pointer text-sm font-bold text-white hover:underline" (click)="backStep()">{{ mode() === 'edit' ? 'Cancel' : 'Back' }}</button>
           <button class="h-10 cursor-pointer rounded-lg bg-indigo-500 px-7 text-sm font-bold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50" [disabled]="!canCreateServer()" (click)="createServer()">
-            Create
+            {{ mode() === 'edit' ? 'Save Changes' : 'Create' }}
           </button>
         </footer>
       </div>

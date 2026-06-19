@@ -8,7 +8,6 @@ import {
   LucideCopy,
   LucideFileText,
   LucideForward,
-  LucideGift,
   LucideLayoutGrid,
   LucideLink2,
   LucideMessageCircleMore,
@@ -18,8 +17,8 @@ import {
   LucidePin,
   LucidePlus,
   LucideReply,
+  LucideSearch,
   LucideSmile,
-  LucideSparkles,
   LucideSticker,
   LucideTrash2,
   LucideUpload,
@@ -28,9 +27,11 @@ import {
 } from '@lucide/angular';
 import { AuthUser } from '../../models/auth.model';
 import { ChannelItem } from '../../models/channel.model';
+import { GifPreview, GifSearchResult } from '../../models/gif.model';
 import { MemberItem } from '../../models/member.model';
 import { ChatMessage, DirectMessage, MessageReaction } from '../../models/message.model';
 import { DirectMessageService } from '../../services/direct-message';
+import { GifService } from '../../services/gif';
 import { Member } from '../../services/member';
 import { Message } from '../../services/message';
 
@@ -57,10 +58,225 @@ type ServerInvitePreview = {
   memberCount: number;
   initials: string;
 };
+type MediaPickerPosition = 'server' | 'dm';
+type MediaPickerTab = 'gifs' | 'stickers' | 'emoji' | 'kaomoji';
+type EmojiItem = {
+  symbol: string;
+  name: string;
+};
+type EmojiGroup = {
+  name: string;
+  emojis: EmojiItem[];
+};
 export type ProfileOpenRequest = {
   memberId: string;
   anchor: DOMRect;
 };
+
+const emojiGroups: EmojiGroup[] = [
+  {
+    name: 'Frequently Used',
+    emojis: [
+      { symbol: '😀', name: 'grinning face' },
+      { symbol: '😂', name: 'face with tears of joy' },
+      { symbol: '🤣', name: 'rolling on the floor laughing' },
+      { symbol: '😊', name: 'smiling face' },
+      { symbol: '😍', name: 'heart eyes' },
+      { symbol: '🥳', name: 'partying face' },
+      { symbol: '😭', name: 'loudly crying' },
+      { symbol: '😎', name: 'cool sunglasses' },
+      { symbol: '😤', name: 'triumph' },
+      { symbol: '😳', name: 'flushed' },
+      { symbol: '😴', name: 'sleeping' },
+      { symbol: '🤔', name: 'thinking' },
+      { symbol: '😅', name: 'sweat smile' },
+      { symbol: '🙃', name: 'upside down' },
+      { symbol: '😇', name: 'innocent' },
+      { symbol: '🤯', name: 'mind blown' },
+    ],
+  },
+  {
+    name: 'People',
+    emojis: [
+      { symbol: '👍', name: 'thumbs up' },
+      { symbol: '👎', name: 'thumbs down' },
+      { symbol: '👏', name: 'clap' },
+      { symbol: '🙌', name: 'raised hands' },
+      { symbol: '🙏', name: 'pray' },
+      { symbol: '🤝', name: 'handshake' },
+      { symbol: '💪', name: 'muscle' },
+      { symbol: '👀', name: 'eyes' },
+      { symbol: '🫡', name: 'salute' },
+      { symbol: '🤌', name: 'pinched fingers' },
+      { symbol: '✌️', name: 'peace' },
+      { symbol: '👌', name: 'ok hand' },
+      { symbol: '🤟', name: 'love you gesture' },
+      { symbol: '👋', name: 'wave' },
+      { symbol: '🫶', name: 'heart hands' },
+      { symbol: '🫠', name: 'melting face' },
+    ],
+  },
+  {
+    name: 'Symbols',
+    emojis: [
+      { symbol: '❤️', name: 'red heart' },
+      { symbol: '💙', name: 'blue heart' },
+      { symbol: '💜', name: 'purple heart' },
+      { symbol: '💚', name: 'green heart' },
+      { symbol: '🔥', name: 'fire' },
+      { symbol: '✨', name: 'sparkles' },
+      { symbol: '⭐', name: 'star' },
+      { symbol: '💯', name: 'hundred' },
+      { symbol: '✅', name: 'check mark' },
+      { symbol: '❌', name: 'cross mark' },
+      { symbol: '⚠️', name: 'warning' },
+      { symbol: '🎉', name: 'party popper' },
+      { symbol: '💀', name: 'skull' },
+      { symbol: '💤', name: 'zzz' },
+      { symbol: '🔔', name: 'bell' },
+      { symbol: '📌', name: 'pin' },
+    ],
+  },
+  {
+    name: 'Activities',
+    emojis: [
+      { symbol: '🎮', name: 'video game' },
+      { symbol: '🎧', name: 'headphones' },
+      { symbol: '🎵', name: 'music note' },
+      { symbol: '🎨', name: 'art palette' },
+      { symbol: '📚', name: 'books' },
+      { symbol: '💻', name: 'laptop' },
+      { symbol: '🚀', name: 'rocket' },
+      { symbol: '🏆', name: 'trophy' },
+      { symbol: '⚽', name: 'soccer' },
+      { symbol: '🏀', name: 'basketball' },
+      { symbol: '🍕', name: 'pizza' },
+      { symbol: '☕', name: 'coffee' },
+      { symbol: '🍜', name: 'ramen' },
+      { symbol: '🍓', name: 'strawberry' },
+      { symbol: '🌙', name: 'moon' },
+      { symbol: '☀️', name: 'sun' },
+    ],
+  },
+];
+
+const stickerOptions: EmojiItem[] = [
+  { symbol: '🤖', name: 'wumpus wave' },
+  { symbol: '🥳', name: 'party' },
+  { symbol: '😭', name: 'crying' },
+  { symbol: '🔥', name: 'fire' },
+  { symbol: '💀', name: 'skull' },
+  { symbol: '✨', name: 'sparkles' },
+];
+
+const kaomojiOptions: EmojiItem[] = [
+  { symbol: '^_^', name: 'happy' },
+  { symbol: '(╯°□°）╯︵ ┻━┻', name: 'table flip' },
+  { symbol: '¯\\_(ツ)_/¯', name: 'shrug' },
+  { symbol: '(づ｡◕‿‿◕｡)づ', name: 'hug' },
+  { symbol: '( •_•)>⌐■-■', name: 'deal with it' },
+  { symbol: '(ง\'̀-\'́)ง', name: 'fight' },
+];
+
+const kaomojiGroups: EmojiGroup[] = [
+  {
+    name: 'Wave',
+    emojis: [
+      { symbol: 'ヾ(＾-＾)ノ', name: 'friendly wave' },
+      { symbol: '＼(＾▽＾)／', name: 'big wave' },
+      { symbol: 'ヾ(＾∇＾)', name: 'hello wave' },
+      { symbol: '|･ω･)ﾉ', name: 'peek wave' },
+      { symbol: '☆ﾐ(o*･ω･)ﾉ', name: 'star wave' },
+      { symbol: '(.･ω･.)ﾉ♡', name: 'heart wave' },
+    ],
+  },
+  {
+    name: 'Happy',
+    emojis: [
+      { symbol: '^▽^', name: 'happy' },
+      { symbol: '‹‹\\(๑꒪ꇴ꒪๑)/››', name: 'happy dance' },
+      { symbol: '((o(*°▽°*)o))', name: 'bouncy happy' },
+      { symbol: '(◕‿◕)', name: 'smile' },
+      { symbol: '૮₍ ˶ᵔ ᵕ ᵔ˶ ₎ა', name: 'soft happy' },
+      { symbol: '(⌒▽⌒)', name: 'big smile' },
+      { symbol: '໒(＾ᴥ＾)७', name: 'cheerful' },
+      { symbol: '(งᵔᗜᵔ)ง', name: 'happy dance' },
+    ],
+  },
+  {
+    name: 'Excited',
+    emojis: [
+      { symbol: '(๑˃ᴗ˂)ﻭ', name: 'excited yes' },
+      { symbol: 'ᕕ( ᐛ )ᕗ', name: 'excited run' },
+      { symbol: '(ﾉ◕ヮ◕)ﾉ*:･ﾟ✧', name: 'excited sparkle' },
+      { symbol: '(☆▽☆)', name: 'star eyes' },
+      { symbol: '(ง’̀-’́)ง', name: 'fired up' },
+      { symbol: '(/≧▽≦)/', name: 'yay' },
+      { symbol: 'ʕっ•ᴥ•ʔっ', name: 'excited hug' },
+      { symbol: '＼(≧▽≦)／', name: 'super excited' },
+    ],
+  },
+  {
+    name: 'Cute',
+    emojis: [
+      { symbol: '(づ｡◕‿‿◕｡)づ', name: 'cute hug' },
+      { symbol: '(｡♥‿♥｡)', name: 'cute love' },
+      { symbol: '(๑•́ ₃ •̀๑)', name: 'cute pout' },
+      { symbol: '(=^･ω･^=)', name: 'cat smile' },
+      { symbol: '(⁄ ⁄>⁄ ▽ ⁄<⁄ ⁄)', name: 'shy' },
+      { symbol: 'ʕ•ᴥ•ʔ', name: 'bear' },
+      { symbol: '(｡•̀ᴗ-)✧', name: 'wink' },
+      { symbol: '(,,>﹏<,,)', name: 'bashful' },
+      { symbol: 'ฅ^•ﻌ•^ฅ', name: 'cat paws' },
+      { symbol: 'ʕ•ᴥ•ʔ?', name: 'curious bear' },
+      { symbol: '(ﾉ≧ڡ≦)', name: 'cute snack' },
+      { symbol: '(｡･ω･｡)', name: 'cute smile' },
+      { symbol: '|づ´ω`)づ', name: 'cute reaching hug' },
+      { symbol: 'ξ 〃ᵕ〃Ʒ', name: 'cute blush' },
+      { symbol: '╰(つ◕_◕)つ', name: 'cute arms' },
+      { symbol: '⊂(◕_◕⊂)', name: 'cute hug arms' },
+    ],
+  },
+  {
+    name: 'Love',
+    emojis: [
+      { symbol: '(｡♥‿♥｡)', name: 'heart eyes' },
+      { symbol: '(♡˙︶˙♡)', name: 'heart smile' },
+      { symbol: '(灬º‿º灬)♡', name: 'blushing heart' },
+      { symbol: '(◕‿◕)♡', name: 'sweet heart' },
+      { symbol: '♡(≧∇≦)♡', name: 'excited love' },
+      { symbol: '(っ˘з(˘⌣˘ )♡', name: 'kiss' },
+      { symbol: '(ㅅ´ ˘ `)♡', name: 'thankful love' },
+      { symbol: '(ㅅ˘ㅂ˘)♡', name: 'happy love' },
+    ],
+  },
+  {
+    name: 'Cool',
+    emojis: [
+      { symbol: '(｡•̀ᴗ-)✧', name: 'cool wink' },
+      { symbol: '(⌐■_■)', name: 'sunglasses' },
+      { symbol: 'ᕙ(⇀‸↼‶)ᕗ', name: 'strong cool' },
+      { symbol: '(ง’̀-’́)ง', name: 'ready' },
+      { symbol: '(¬‿¬)✧', name: 'smug sparkle' },
+      { symbol: '(☞ﾟヮﾟ)☞', name: 'point cool' },
+      { symbol: '( ͡° ͜ʖ ͡°)', name: 'cool face' },
+      { symbol: '(ಠ_ಠ)', name: 'serious stare' },
+    ],
+  },
+  {
+    name: 'Mood',
+    emojis: [
+      { symbol: '¯\\_(ツ)_/¯', name: 'shrug' },
+      { symbol: '(╯°□°）╯︵ ┻━┻', name: 'table flip' },
+      { symbol: '┬─┬ノ( º _ ºノ)', name: 'put table back' },
+      { symbol: '(¬_¬)', name: 'side eye' },
+      { symbol: '( •_•)>⌐■-■', name: 'deal with it' },
+      { symbol: '(－‸ლ)', name: 'facepalm' },
+      { symbol: '(；￣Д￣)', name: 'stressed' },
+      { symbol: '(￣o￣) zzZZzzZZ', name: 'sleepy' },
+    ],
+  },
+];
 
 @Component({
   selector: 'app-message-pane',
@@ -74,7 +290,6 @@ export type ProfileOpenRequest = {
     LucideCopy,
     LucideFileText,
     LucideForward,
-    LucideGift,
     LucideLayoutGrid,
     LucideLink2,
     LucideMessageCircleMore,
@@ -84,8 +299,8 @@ export type ProfileOpenRequest = {
     LucidePin,
     LucidePlus,
     LucideReply,
+    LucideSearch,
     LucideSmile,
-    LucideSparkles,
     LucideSticker,
     LucideTrash2,
     LucideUpload,
@@ -100,6 +315,7 @@ export type ProfileOpenRequest = {
 export class MessagePane {
   private readonly messageService = inject(Message);
   private readonly directMessageService = inject(DirectMessageService);
+  private readonly gifService = inject(GifService);
   private readonly memberService = inject(Member);
   private readonly messageScrollArea = viewChild<ElementRef<HTMLElement>>('messageScrollArea');
 
@@ -127,6 +343,74 @@ export class MessagePane {
   readonly messageMenuPosition = signal<MessageMenuPosition>({ top: 0, right: 0 });
   readonly deleteConfirmMessage = signal<MessageLike | null>(null);
   readonly attachMenuOpen = signal(false);
+  readonly mediaPickerOpen = signal(false);
+  readonly mediaPickerPosition = signal<MediaPickerPosition>('server');
+  readonly mediaPickerTab = signal<MediaPickerTab>('gifs');
+  readonly gifSearchQuery = signal('excited');
+  readonly gifResults = signal<GifSearchResult[]>([]);
+  readonly gifLoading = signal(false);
+  readonly emojiSearchQuery = signal('');
+  readonly stickerSearchQuery = signal('');
+  readonly kaomojiSearchQuery = signal('');
+  readonly stickerOptions = stickerOptions;
+  readonly kaomojiOptions = kaomojiOptions;
+  readonly mediaSearchValue = computed(() => {
+    switch (this.mediaPickerTab()) {
+      case 'gifs':
+        return this.gifSearchQuery();
+      case 'stickers':
+        return this.stickerSearchQuery();
+      case 'emoji':
+        return this.emojiSearchQuery();
+      case 'kaomoji':
+        return this.kaomojiSearchQuery();
+    }
+  });
+  readonly mediaSearchPlaceholder = computed(() => {
+    switch (this.mediaPickerTab()) {
+      case 'gifs':
+        return 'Search GIPHY';
+      case 'stickers':
+        return 'Find the perfect sticker';
+      case 'emoji':
+        return 'Search emojis';
+      case 'kaomoji':
+        return 'Search kaomoji';
+    }
+  });
+  readonly filteredStickerOptions = computed(() => {
+    return this.filterEmojiItems(stickerOptions, this.stickerSearchQuery());
+  });
+  readonly filteredKaomojiGroups = computed(() => {
+    const query = this.kaomojiSearchQuery().trim().toLowerCase();
+
+    if (!query) {
+      return kaomojiGroups;
+    }
+
+    return kaomojiGroups
+      .map((group) => ({
+        ...group,
+        emojis: this.filterEmojiItems(group.emojis, query),
+      }))
+      .filter((group) => group.emojis.length > 0);
+  });
+  readonly filteredEmojiGroups = computed(() => {
+    const query = this.emojiSearchQuery().trim().toLowerCase();
+
+    if (!query) {
+      return emojiGroups;
+    }
+
+    return emojiGroups
+      .map((group) => ({
+        ...group,
+        emojis: group.emojis.filter((emoji) => {
+          return emoji.name.includes(query) || emoji.symbol.includes(query);
+        }),
+      }))
+      .filter((group) => group.emojis.length > 0);
+  });
   readonly inputCharCount = signal(0);
   readonly nearCharLimit = computed(() => this.inputCharCount() >= 1800);
   readonly overCharLimit = computed(() => this.inputCharCount() > 2000);
@@ -302,11 +586,146 @@ export class MessagePane {
 
   toggleAttachMenu(event: MouseEvent) {
     event.stopPropagation();
+    this.closeMediaPicker();
     this.attachMenuOpen.update((open) => !open);
   }
 
   closeAttachMenu() {
     this.attachMenuOpen.set(false);
+  }
+
+  toggleGifPicker(event: MouseEvent, position: MediaPickerPosition) {
+    this.toggleMediaPicker(event, position, 'gifs');
+  }
+
+  toggleEmojiPicker(event: MouseEvent, position: MediaPickerPosition) {
+    this.toggleMediaPicker(event, position, 'emoji');
+  }
+
+  toggleStickerPicker(event: MouseEvent, position: MediaPickerPosition) {
+    this.toggleMediaPicker(event, position, 'stickers');
+  }
+
+  toggleKaomojiPicker(event: MouseEvent, position: MediaPickerPosition) {
+    this.toggleMediaPicker(event, position, 'kaomoji');
+  }
+
+  toggleMediaPicker(event: MouseEvent, position: MediaPickerPosition, tab: MediaPickerTab) {
+    event.stopPropagation();
+    const wasOpen = this.mediaPickerOpen();
+    const previousPosition = this.mediaPickerPosition();
+    const previousTab = this.mediaPickerTab();
+    this.closeAttachMenu();
+    this.mediaPickerPosition.set(position);
+    this.mediaPickerTab.set(tab);
+    this.mediaPickerOpen.set(!wasOpen || previousPosition !== position || previousTab !== tab);
+
+    if (this.mediaPickerOpen() && tab === 'gifs' && this.gifResults().length === 0) {
+      this.searchGifs();
+    }
+  }
+
+  selectMediaPickerTab(tab: MediaPickerTab) {
+    this.mediaPickerTab.set(tab);
+
+    if (tab === 'gifs' && this.gifResults().length === 0) {
+      this.searchGifs();
+    }
+  }
+
+  closeMediaPicker() {
+    this.mediaPickerOpen.set(false);
+  }
+
+  updateMediaSearch(event: Event) {
+    const target = event.target;
+
+    if (!(target instanceof HTMLInputElement)) {
+      return;
+    }
+
+    switch (this.mediaPickerTab()) {
+      case 'gifs':
+        this.gifSearchQuery.set(target.value);
+        return;
+      case 'stickers':
+        this.stickerSearchQuery.set(target.value);
+        return;
+      case 'emoji':
+        this.emojiSearchQuery.set(target.value);
+        return;
+      case 'kaomoji':
+        this.kaomojiSearchQuery.set(target.value);
+        return;
+    }
+  }
+
+  submitMediaSearch() {
+    if (this.mediaPickerTab() === 'gifs') {
+      this.searchGifs();
+    }
+  }
+
+  updateEmojiSearch(event: Event) {
+    const target = event.target;
+
+    if (target instanceof HTMLInputElement) {
+      this.emojiSearchQuery.set(target.value);
+    }
+  }
+
+  insertEmoji(textarea: HTMLTextAreaElement, emoji: string) {
+    const selectionStart = textarea.selectionStart ?? textarea.value.length;
+    const selectionEnd = textarea.selectionEnd ?? textarea.value.length;
+    textarea.setRangeText(emoji, selectionStart, selectionEnd, 'end');
+    this.updateTextareaState(textarea);
+    textarea.focus();
+  }
+
+  insertSticker(textarea: HTMLTextAreaElement, sticker: string) {
+    this.insertEmoji(textarea, sticker);
+  }
+
+  updateGifSearch(event: Event) {
+    const target = event.target;
+
+    if (target instanceof HTMLInputElement) {
+      this.gifSearchQuery.set(target.value);
+    }
+  }
+
+  searchGifs() {
+    const query = this.gifSearchQuery().trim() || 'excited';
+    this.gifLoading.set(true);
+
+    this.gifService.search(query).subscribe({
+      next: (results) => {
+        this.gifResults.set(results);
+        this.gifLoading.set(false);
+      },
+      error: () => {
+        this.gifResults.set([]);
+        this.gifLoading.set(false);
+      },
+    });
+  }
+
+  sendGif(gif: GifSearchResult) {
+    const currentUser = this.currentUser();
+
+    if (!currentUser) {
+      return;
+    }
+
+    const text = this.gifMessageText(gif);
+    const didSend = this.mode() === 'server'
+      ? this.messageService.addMessage(this.serverId(), this.channel().name, text, currentUser)
+      : this.directMessageService.addMessage(this.directUser()?.id ?? null, text, currentUser);
+
+    if (didSend) {
+      this.closeMediaPicker();
+      this.scrollMessagesToBottom('auto');
+    }
   }
 
   deleteMessage(event: MouseEvent, messageId: number) {
@@ -352,33 +771,61 @@ export class MessagePane {
     this.closeMessageMenu();
   }
 
-  displayMessageText(text: string) {
-    return text.replace(/\n::server-invite:[^:\n]+:[^:\n]+::\s*$/u, '');
+  displayMessageText(text: string | null | undefined) {
+    if (this.gifPreview(text)) {
+      return '';
+    }
+
+    return this.safeMessageText(text).replace(/\n::server-invite:[^:\n]+:[^:\n]+::\s*$/u, '');
   }
 
-  serverInvitePreview(text: string): ServerInvitePreview | null {
-    const linkMatch = text.match(/https:\/\/discord\.gg\/[A-Za-z0-9]+/u);
-    const inviteMatch = text.match(/\n::server-invite:([^:\n]+):([^:\n]+)(?::(\d+))?::\s*$/u);
+  gifPreview(text: string | null | undefined): GifPreview | null {
+    const match = this.safeMessageText(text).match(/^::gif:([^:\n]+):([^:\n]+):([^:\n]+)::\s*$/u);
+
+    if (!match) {
+      return null;
+    }
+
+    try {
+      return {
+        gifUrl: decodeURIComponent(match[1]),
+        previewUrl: decodeURIComponent(match[2]),
+        title: decodeURIComponent(match[3]),
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  serverInvitePreview(text: string | null | undefined): ServerInvitePreview | null {
+    const messageText = this.safeMessageText(text);
+    const linkMatch = messageText.match(/https:\/\/discord\.gg\/[A-Za-z0-9]+/u);
+    const inviteMatch = messageText.match(/\n::server-invite:([^:\n]+):([^:\n]+)(?::(\d+))?::\s*$/u);
 
     if (!linkMatch || !inviteMatch) {
       return null;
     }
 
-    const serverName = decodeURIComponent(inviteMatch[2]);
+    try {
+      const serverName = decodeURIComponent(inviteMatch[2]);
 
-    return {
-      link: linkMatch[0],
-      serverId: decodeURIComponent(inviteMatch[1]),
-      serverName,
-      memberCount: Number(inviteMatch[3] ?? 1),
-      initials: this.serverInitials(serverName),
-    };
+      return {
+        link: linkMatch[0],
+        serverId: decodeURIComponent(inviteMatch[1]),
+        serverName,
+        memberCount: Number(inviteMatch[3] ?? 1),
+        initials: this.serverInitials(serverName),
+      };
+    } catch {
+      return null;
+    }
   }
 
   @HostListener('document:click')
   closeMenusFromDocument() {
     this.closeMessageMenu();
     this.closeAttachMenu();
+    this.closeMediaPicker();
   }
 
   @HostListener('window:resize')
@@ -389,6 +836,7 @@ export class MessagePane {
   @HostListener('document:keydown.escape')
   closeDeleteConfirmFromEscape() {
     this.cancelDelete();
+    this.closeMediaPicker();
   }
 
   openProfile(event: MouseEvent, memberId: string) {
@@ -400,27 +848,29 @@ export class MessagePane {
 
   // Returns just the clock portion of a stored time string (e.g. "9:42 AM").
   formatCompactTime(time: string): string {
-    const match = time.match(/(\d{1,2}:\d{2}(?:\s*[AP]M)?)\s*$/i);
-    return match ? match[1] : time;
+    const safeTime = time ?? '';
+    const match = safeTime.match(/(\d{1,2}:\d{2}(?:\s*[AP]M)?)\s*$/i);
+    return match ? match[1] : safeTime;
   }
 
   // Returns a Discord-style display time: "Today at 9:42 AM", "Yesterday at 9:42 AM", or the original string.
   formatDisplayTime(time: string): string {
+    const safeTime = time ?? '';
     const parsed = this.parseMessageTime(time);
 
     if (!parsed?.dateKey) {
-      return time;
+      return safeTime;
     }
 
     const label = this.formatDateLabel(parsed.dateKey);
 
     if (label === 'Today' || label === 'Yesterday') {
-      const clockMatch = time.match(/(\d{1,2}:\d{2}(?:\s*[AP]M)?)\s*$/i);
+      const clockMatch = safeTime.match(/(\d{1,2}:\d{2}(?:\s*[AP]M)?)\s*$/i);
       const clock = clockMatch ? clockMatch[1] : '';
       return clock ? `${label} at ${clock}` : label;
     }
 
-    return time;
+    return safeTime;
   }
 
   formatDateLabel(dateKey: string): string {
@@ -458,7 +908,7 @@ export class MessagePane {
 
   hasReacted(reaction: MessageReaction) {
     const currentUser = this.currentUser();
-    return currentUser ? reaction.userIds.includes(currentUser.id) : false;
+    return currentUser ? (reaction.userIds ?? []).includes(currentUser.id) : false;
   }
 
   memberInitials(member: MemberItem | null | undefined) {
@@ -580,8 +1030,8 @@ export class MessagePane {
     return minutesBetweenMessages >= 0 && minutesBetweenMessages <= 5;
   }
 
-  private parseMessageTime(time: string): ParsedMessageTime | null {
-    const match = time.match(/(?:(Today|Yesterday|\d{1,2}\/\d{1,2}\/\d{2,4}),?\s*(?:at\s*)?)?(\d{1,2}):(\d{2})(?:\s*([AP]M))?/i);
+  private parseMessageTime(time: string | null | undefined): ParsedMessageTime | null {
+    const match = (time ?? '').match(/(?:(Today|Yesterday|\d{1,2}\/\d{1,2}\/\d{2,4}),?\s*(?:at\s*)?)?(\d{1,2}):(\d{2})(?:\s*([AP]M))?/i);
 
     if (!match) {
       return null;
@@ -608,5 +1058,31 @@ export class MessagePane {
       dateKey,
       minutes: hour * 60 + minute,
     };
+  }
+
+  private gifMessageText(gif: GifSearchResult) {
+    return `::gif:${encodeURIComponent(gif.gifUrl)}:${encodeURIComponent(gif.previewUrl)}:${encodeURIComponent(gif.title || 'GIF')}::`;
+  }
+
+  private filterEmojiItems(items: EmojiItem[], query: string) {
+    const normalizedQuery = query.trim().toLowerCase();
+
+    if (!normalizedQuery) {
+      return items;
+    }
+
+    return items.filter((item) => {
+      return item.name.includes(normalizedQuery) || item.symbol.includes(normalizedQuery);
+    });
+  }
+
+  private updateTextareaState(textarea: HTMLTextAreaElement) {
+    this.inputCharCount.set(textarea.value.length);
+    textarea.style.height = 'auto';
+    textarea.style.height = `${Math.min(textarea.scrollHeight, 300)}px`;
+  }
+
+  private safeMessageText(text: string | null | undefined) {
+    return typeof text === 'string' ? text : '';
   }
 }

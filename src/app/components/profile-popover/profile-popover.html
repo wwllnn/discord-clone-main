@@ -67,15 +67,15 @@
           <!-- Avatar — clickable for own profile only -->
           <button
             class="group relative grid size-[92px] place-items-center overflow-hidden rounded-full border-[6px] border-zinc-800 text-2xl font-black text-white"
-            [ngClass]="avatarDataUrl() ? 'bg-zinc-800' : variant() === 'footer' ? 'bg-indigo-500' : profileAvatarClass()"
+            [ngClass]="displayAvatarDataUrl() ? 'bg-zinc-800' : variant() === 'footer' ? 'bg-indigo-500' : profileAvatarClass()"
             [class.cursor-pointer]="variant() === 'footer' || isSelf()"
             [class.cursor-default]="variant() !== 'footer' && !isSelf()"
             [disabled]="variant() !== 'footer' && !isSelf()"
             type="button"
             (click)="toggleAvatarMenu($event)"
             [attr.aria-label]="(variant() === 'footer' || isSelf()) ? 'Change avatar' : null">
-            @if (avatarDataUrl()) {
-              <img class="absolute inset-0 size-full object-cover" [src]="avatarDataUrl()" alt="Profile avatar" />
+            @if (displayAvatarDataUrl(); as avatarUrl) {
+              <img class="absolute inset-0 size-full object-cover" [src]="avatarUrl" alt="Profile avatar" />
             } @else if (variant() === 'footer') {
               <svg lucideGamepad2 class="size-12" aria-hidden="true"></svg>
             } @else {
@@ -158,10 +158,36 @@
             </button>
           } @else {
             @if (currentUserIsOwner()) {
-              <button class="mt-4 flex h-9 cursor-pointer items-center gap-2 rounded px-1 text-sm font-medium text-zinc-400 transition hover:text-zinc-200" type="button">
-                <svg lucidePlus class="size-4" aria-hidden="true"></svg>
-                <span>Add role</span>
-              </button>
+              <div class="relative mt-4 flex items-center gap-2">
+                @if (hasAdminRole()) {
+                  <span class="flex h-8 items-center gap-2 rounded-full bg-zinc-700/80 px-3 text-sm font-bold text-zinc-100">
+                    <span class="size-3.5 rounded-full bg-teal-400"></span>
+                    <span>admin</span>
+                    <button class="-mr-1 grid size-5 cursor-pointer place-items-center rounded-full text-zinc-400 transition hover:bg-white/10 hover:text-white" type="button" (click)="removeAdminRole($event)" aria-label="Remove admin role">
+                      <svg lucideX class="size-3.5" aria-hidden="true"></svg>
+                    </button>
+                  </span>
+                }
+                @if (!hasAdminRole()) {
+                  <button class="flex h-9 cursor-pointer items-center gap-2 rounded px-1 text-sm font-medium text-zinc-400 transition hover:text-zinc-200" type="button" (click)="toggleRoleMenu($event)" aria-haspopup="menu" [attr.aria-expanded]="roleMenuOpen()">
+                    <svg lucidePlus class="size-4" aria-hidden="true"></svg>
+                    <span>Add role</span>
+                  </button>
+                } @else {
+                  <button class="grid size-8 cursor-pointer place-items-center rounded text-zinc-400 transition hover:bg-white/10 hover:text-zinc-200" type="button" (click)="toggleRoleMenu($event)" aria-label="Add another role" aria-haspopup="menu" [attr.aria-expanded]="roleMenuOpen()">
+                    <svg lucidePlus class="size-4" aria-hidden="true"></svg>
+                  </button>
+                }
+                @if (roleMenuOpen()) {
+                  <section class="absolute left-2 top-full z-[150] mt-2 w-[270px] rounded-lg border border-white/10 bg-zinc-800 p-3 shadow-2xl shadow-black/70" role="menu" aria-label="Add role" (click)="$event.stopPropagation()">
+                    <input class="h-12 w-full rounded-lg border border-indigo-500 bg-zinc-900 px-3 text-sm font-medium text-zinc-100 outline-none ring-1 ring-indigo-500/60 placeholder:text-zinc-500" placeholder="Role" autofocus />
+                    <button class="mt-3 flex h-10 w-full cursor-pointer items-center gap-3 rounded px-2 text-left text-sm font-bold text-zinc-100 transition hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-50" type="button" role="menuitem" [disabled]="hasAdminRole()" (click)="addAdminRole($event)">
+                      <span class="size-3.5 rounded-full bg-teal-400"></span>
+                      <span>admin</span>
+                    </button>
+                  </section>
+                }
+              </div>
             }
           }
         } @else {

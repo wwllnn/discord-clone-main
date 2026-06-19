@@ -72,6 +72,7 @@
             </div>
           }
           <article class="group relative flex items-start gap-3 rounded px-4 transition hover:bg-zinc-800/70 sm:gap-4 sm:px-5" [ngClass]="row.compact ? 'mt-0 py-0.5' : row.showDateDivider ? 'mt-2 py-0.5' : 'mt-5 py-0.5 sm:mt-7'">
+            @let gif = gifPreview(message.text);
             <ng-container *ngTemplateOutlet="messageActions; context: { message: message }"></ng-container>
             @if (row.compact) {
               <div class="relative w-9 shrink-0 sm:w-10">
@@ -93,7 +94,13 @@
                   <time class="text-xs text-zinc-500">{{ formatDisplayTime(message.time) }}</time>
                 </div>
               }
-              <p class="max-w-full text-sm leading-5 text-zinc-300" [class.mt-1]="!row.compact">{{ message.text }}</p>
+              @if (gif) {
+                <a class="mt-2 block w-full max-w-[360px] overflow-hidden rounded-lg border border-white/10 bg-zinc-900 shadow-lg shadow-black/20" [href]="gif.gifUrl" target="_blank" rel="noreferrer" [attr.aria-label]="gif.title">
+                  <img class="max-h-[260px] w-full object-cover" [src]="gif.gifUrl" [alt]="gif.title" />
+                </a>
+              } @else {
+                <p class="max-w-full text-sm leading-5 text-zinc-300" [class.mt-1]="!row.compact">{{ displayMessageText(message.text) }}</p>
+              }
               <ng-container *ngTemplateOutlet="reactionPills; context: { message: message }"></ng-container>
             </div>
           </article>
@@ -107,7 +114,13 @@
       @if (directUser(); as friend) {
         <div class="flex flex-col py-6">
           <section class="border-b border-white/10 px-4 pb-6 sm:px-6">
-            <button class="grid size-20 place-items-center rounded-full text-2xl font-black text-zinc-950 shadow-lg shadow-black/20" [ngClass]="memberAvatarClass(friend)" (click)="openProfile($event, friend.id)" [attr.aria-label]="'Open profile for ' + friend.name">{{ memberInitials(friend) }}</button>
+            <button class="relative grid size-20 place-items-center overflow-hidden rounded-full text-2xl font-black text-zinc-950 shadow-lg shadow-black/20" [ngClass]="memberAvatarClass(friend)" (click)="openProfile($event, friend.id)" [attr.aria-label]="'Open profile for ' + friend.name">
+              @if (friend.avatarDataUrl; as avatarUrl) {
+                <img class="absolute inset-0 size-full object-cover" [src]="avatarUrl" [alt]="friend.name + ' avatar'" />
+              } @else {
+                {{ memberInitials(friend) }}
+              }
+            </button>
             <button class="mt-4 block break-words text-left text-3xl font-black leading-8 text-white hover:underline" (click)="openProfile($event, friend.id)">{{ friend.name }}</button>
             <p class="mt-4 text-2xl font-black leading-7 text-white">{{ friend.username }}</p>
             <p class="mt-6 text-sm font-medium leading-6 text-zinc-100">This is the beginning of your direct message history with <span class="font-bold text-white">{{ friend.name }}</span>.</p>
@@ -130,6 +143,7 @@
                 </div>
               }
               <article class="group relative flex items-start gap-3 rounded px-4 transition hover:bg-zinc-800/70 sm:gap-4 sm:px-6" [ngClass]="row.compact ? 'mt-0 py-0.5' : row.showDateDivider ? 'mt-2 py-0.5' : 'mt-5 py-0.5 sm:mt-7'">
+                @let gif = gifPreview(message.text);
                 <ng-container *ngTemplateOutlet="messageActions; context: { message: message }"></ng-container>
                 @if (row.compact) {
                   <div class="relative w-10 shrink-0">
@@ -154,8 +168,14 @@
                   @if (message.text === ':wumpus-wave:') {
                     <div class="grid size-32 place-items-center rounded-2xl bg-indigo-500/10 text-7xl" [class.mt-2]="!row.compact" aria-label="Sticker message">🤖</div>
                   } @else {
-                    <p class="max-w-full whitespace-pre-wrap text-sm leading-5 text-zinc-100" [class.mt-1]="!row.compact" [ngClass]="serverInvitePreview(message.text) ? 'text-sky-400' : ''">{{ displayMessageText(message.text) }}</p>
-                    @if (serverInvitePreview(message.text); as invite) {
+                    @if (gif) {
+                      <a class="mt-2 block w-full max-w-[360px] overflow-hidden rounded-lg border border-white/10 bg-zinc-900 shadow-lg shadow-black/20" [href]="gif.gifUrl" target="_blank" rel="noreferrer" [attr.aria-label]="gif.title">
+                        <img class="max-h-[260px] w-full object-cover" [src]="gif.gifUrl" [alt]="gif.title" />
+                      </a>
+                    } @else {
+                      <p class="max-w-full whitespace-pre-wrap text-sm leading-5 text-zinc-100" [class.mt-1]="!row.compact" [ngClass]="serverInvitePreview(message.text) ? 'text-sky-400' : ''">{{ displayMessageText(message.text) }}</p>
+                    }
+                    @if (!gif && serverInvitePreview(message.text); as invite) {
                       <section class="mt-2 w-full max-w-[376px] overflow-hidden rounded-2xl border border-white/10 bg-zinc-800 shadow-lg shadow-black/20" aria-label="Server invite">
                         <div class="h-[90px] bg-gradient-to-b from-zinc-900 to-zinc-700"></div>
                         <div class="relative px-5 pb-5 pt-14">
@@ -229,20 +249,26 @@
       <div class="flex min-w-0 flex-1 flex-col">
         <div class="flex items-start gap-3">
           <textarea #messageInput id="message" rows="1" autocomplete="off" class="min-w-0 flex-1 resize-none overflow-hidden bg-transparent py-1.5 text-sm leading-5 text-zinc-100 outline-none placeholder:text-zinc-500" [placeholder]="'Message #' + channel().name" (input)="onMessageInput($event)" (keydown)="handleMessageKeydown($event, messageInput)"></textarea>
-          <div class="hidden shrink-0 items-center gap-1 sm:flex">
-            <button type="button" class="grid size-9 place-items-center rounded text-zinc-400 transition hover:bg-white/10 hover:text-white" aria-label="Send gift">
-              <svg lucideGift class="size-5" aria-hidden="true"></svg>
-            </button>
-            <button type="button" class="grid h-9 min-w-9 place-items-center rounded px-1.5 text-xs font-black text-zinc-400 transition hover:bg-white/10 hover:text-white" aria-label="Open GIF picker">GIF</button>
-            <button type="button" class="grid size-9 place-items-center rounded text-zinc-400 transition hover:bg-white/10 hover:text-white" aria-label="Open sticker picker">
-              <svg lucideSticker class="size-5" aria-hidden="true"></svg>
-            </button>
-            <button type="button" class="grid size-9 place-items-center rounded text-zinc-400 transition hover:bg-white/10 hover:text-white" aria-label="Open emoji picker">
-              <svg lucideSmile class="size-5" aria-hidden="true"></svg>
-            </button>
-            <button type="button" class="grid size-9 place-items-center rounded text-zinc-400 transition hover:bg-white/10 hover:text-white" aria-label="Open apps">
-              <svg lucideSparkles class="size-5" aria-hidden="true"></svg>
-            </button>
+          <div class="relative hidden shrink-0 items-center gap-1 sm:flex">
+            <div class="relative">
+              <button type="button" class="grid h-9 min-w-9 place-items-center rounded px-1.5 text-xs font-black transition hover:bg-white/10 hover:text-white" [ngClass]="mediaPickerOpen() && mediaPickerPosition() === 'server' && mediaPickerTab() === 'gifs' ? 'bg-white/10 text-white' : 'text-zinc-400'" aria-label="Open GIF picker" (click)="toggleGifPicker($event, 'server')">GIF</button>
+            </div>
+            <div class="relative">
+              <button type="button" class="grid size-9 place-items-center rounded transition hover:bg-white/10 hover:text-white" [ngClass]="mediaPickerOpen() && mediaPickerPosition() === 'server' && mediaPickerTab() === 'stickers' ? 'bg-white/10 text-white' : 'text-zinc-400'" aria-label="Open sticker picker" (click)="toggleStickerPicker($event, 'server')">
+                <svg lucideSticker class="size-5" aria-hidden="true"></svg>
+              </button>
+            </div>
+            <div class="relative">
+              <button type="button" class="grid size-9 place-items-center rounded transition hover:bg-white/10 hover:text-white" [ngClass]="mediaPickerOpen() && mediaPickerPosition() === 'server' && mediaPickerTab() === 'emoji' ? 'bg-white/10 text-white' : 'text-zinc-400'" aria-label="Open emoji picker" (click)="toggleEmojiPicker($event, 'server')">
+                <svg lucideSmile class="size-5" aria-hidden="true"></svg>
+              </button>
+            </div>
+            <div class="relative">
+              <button type="button" class="grid h-9 min-w-9 place-items-center rounded px-1.5 text-xs font-black transition hover:bg-white/10 hover:text-white" [ngClass]="mediaPickerOpen() && mediaPickerPosition() === 'server' && mediaPickerTab() === 'kaomoji' ? 'bg-white/10 text-white' : 'text-zinc-400'" aria-label="Open kaomoji picker" (click)="toggleKaomojiPicker($event, 'server')">^▽^</button>
+            </div>
+            @if (mediaPickerOpen() && mediaPickerPosition() === 'server') {
+              <ng-container *ngTemplateOutlet="mediaPicker; context: { textarea: messageInput }"></ng-container>
+            }
           </div>
         </div>
         @if (nearCharLimit()) {
@@ -296,20 +322,26 @@
       <div class="flex min-w-0 flex-1 flex-col">
         <div class="flex items-start gap-3">
           <textarea #directMessageInput id="direct-message" rows="1" autocomplete="off" class="min-w-0 flex-1 resize-none overflow-hidden bg-transparent py-1.5 text-sm leading-5 text-zinc-100 outline-none placeholder:text-zinc-500" [placeholder]="'Message @' + friend.name" (input)="onMessageInput($event)" (keydown)="handleMessageKeydown($event, directMessageInput)"></textarea>
-          <div class="hidden shrink-0 items-center gap-1 sm:flex">
-            <button type="button" class="grid size-9 place-items-center rounded text-zinc-400 transition hover:bg-white/10 hover:text-white" aria-label="Send gift">
-              <svg lucideGift class="size-5" aria-hidden="true"></svg>
-            </button>
-            <button type="button" class="grid h-9 min-w-9 place-items-center rounded px-1.5 text-xs font-black text-zinc-400 transition hover:bg-white/10 hover:text-white" aria-label="Open GIF picker">GIF</button>
-            <button type="button" class="grid size-9 place-items-center rounded text-zinc-400 transition hover:bg-white/10 hover:text-white" aria-label="Open sticker picker">
-              <svg lucideSticker class="size-5" aria-hidden="true"></svg>
-            </button>
-            <button type="button" class="grid size-9 place-items-center rounded text-zinc-400 transition hover:bg-white/10 hover:text-white" aria-label="Open emoji picker">
-              <svg lucideSmile class="size-5" aria-hidden="true"></svg>
-            </button>
-            <button type="button" class="grid size-9 place-items-center rounded text-zinc-400 transition hover:bg-white/10 hover:text-white" aria-label="Open apps">
-              <svg lucideSparkles class="size-5" aria-hidden="true"></svg>
-            </button>
+          <div class="relative hidden shrink-0 items-center gap-1 sm:flex">
+            <div class="relative">
+              <button type="button" class="grid h-9 min-w-9 place-items-center rounded px-1.5 text-xs font-black transition hover:bg-white/10 hover:text-white" [ngClass]="mediaPickerOpen() && mediaPickerPosition() === 'dm' && mediaPickerTab() === 'gifs' ? 'bg-white/10 text-white' : 'text-zinc-400'" aria-label="Open GIF picker" (click)="toggleGifPicker($event, 'dm')">GIF</button>
+            </div>
+            <div class="relative">
+              <button type="button" class="grid size-9 place-items-center rounded transition hover:bg-white/10 hover:text-white" [ngClass]="mediaPickerOpen() && mediaPickerPosition() === 'dm' && mediaPickerTab() === 'stickers' ? 'bg-white/10 text-white' : 'text-zinc-400'" aria-label="Open sticker picker" (click)="toggleStickerPicker($event, 'dm')">
+                <svg lucideSticker class="size-5" aria-hidden="true"></svg>
+              </button>
+            </div>
+            <div class="relative">
+              <button type="button" class="grid size-9 place-items-center rounded transition hover:bg-white/10 hover:text-white" [ngClass]="mediaPickerOpen() && mediaPickerPosition() === 'dm' && mediaPickerTab() === 'emoji' ? 'bg-white/10 text-white' : 'text-zinc-400'" aria-label="Open emoji picker" (click)="toggleEmojiPicker($event, 'dm')">
+                <svg lucideSmile class="size-5" aria-hidden="true"></svg>
+              </button>
+            </div>
+            <div class="relative">
+              <button type="button" class="grid h-9 min-w-9 place-items-center rounded px-1.5 text-xs font-black transition hover:bg-white/10 hover:text-white" [ngClass]="mediaPickerOpen() && mediaPickerPosition() === 'dm' && mediaPickerTab() === 'kaomoji' ? 'bg-white/10 text-white' : 'text-zinc-400'" aria-label="Open kaomoji picker" (click)="toggleKaomojiPicker($event, 'dm')">^▽^</button>
+            </div>
+            @if (mediaPickerOpen() && mediaPickerPosition() === 'dm') {
+              <ng-container *ngTemplateOutlet="mediaPicker; context: { textarea: directMessageInput }"></ng-container>
+            }
           </div>
         </div>
         @if (nearCharLimit()) {
@@ -328,7 +360,94 @@
   </form>
 }
 
+<ng-template #mediaPicker let-textarea="textarea">
+  <section class="absolute bottom-full right-0 z-30 mb-2 flex h-[500px] w-[500px] flex-col overflow-hidden rounded-lg border border-white/10 bg-zinc-800 shadow-2xl shadow-black/50" (click)="$event.stopPropagation()" aria-label="Media picker">
+    <div class="border-b border-white/10 bg-zinc-800 p-3">
+      <div class="mb-3 flex items-center gap-2 text-sm font-black text-zinc-200" role="tablist" aria-label="Media picker tabs">
+        <button class="h-8 rounded-md px-3 text-xs transition hover:bg-white/10" type="button" role="tab" [attr.aria-selected]="mediaPickerTab() === 'gifs'" [ngClass]="mediaPickerTab() === 'gifs' ? 'bg-zinc-700 text-white' : 'text-zinc-300'" (click)="selectMediaPickerTab('gifs')">GIFs</button>
+        <button class="h-8 rounded-md px-3 text-xs transition hover:bg-white/10" type="button" role="tab" [attr.aria-selected]="mediaPickerTab() === 'stickers'" [ngClass]="mediaPickerTab() === 'stickers' ? 'bg-zinc-700 text-white' : 'text-zinc-300'" (click)="selectMediaPickerTab('stickers')">Stickers</button>
+        <button class="h-8 rounded-md px-3 text-xs transition hover:bg-white/10" type="button" role="tab" [attr.aria-selected]="mediaPickerTab() === 'emoji'" [ngClass]="mediaPickerTab() === 'emoji' ? 'bg-zinc-700 text-white' : 'text-zinc-300'" (click)="selectMediaPickerTab('emoji')">Emoji</button>
+        <button class="h-8 rounded-md px-3 text-xs transition hover:bg-white/10" type="button" role="tab" [attr.aria-selected]="mediaPickerTab() === 'kaomoji'" [ngClass]="mediaPickerTab() === 'kaomoji' ? 'bg-zinc-700 text-white' : 'text-zinc-300'" (click)="selectMediaPickerTab('kaomoji')">^▽^</button>
+      </div>
+
+      <form class="flex h-10 items-center gap-2 rounded-md border border-indigo-500 bg-zinc-900 px-3 text-sm text-zinc-400" (submit)="$event.preventDefault(); submitMediaSearch()">
+        <svg lucideSearch class="size-4 shrink-0" aria-hidden="true"></svg>
+        <input class="min-w-0 flex-1 bg-transparent text-zinc-100 outline-none placeholder:text-zinc-500" [value]="mediaSearchValue()" (input)="updateMediaSearch($event)" [placeholder]="mediaSearchPlaceholder()" />
+      </form>
+    </div>
+
+    <div class="min-h-0 flex-1 overflow-y-auto p-3">
+      @if (mediaPickerTab() === 'gifs') {
+        @if (gifLoading()) {
+          <div class="grid h-full place-items-center text-sm font-semibold text-zinc-400">Searching GIFs...</div>
+        } @else {
+          <div class="grid grid-cols-2 gap-2">
+            @for (gif of gifResults(); track gif.id) {
+              <button class="group relative aspect-video cursor-pointer overflow-hidden rounded-md bg-zinc-900 text-left ring-1 ring-white/5 transition hover:ring-indigo-400" type="button" (click)="sendGif(gif)">
+                <img class="size-full object-cover" [src]="gif.previewUrl" [alt]="gif.title" loading="lazy" />
+                <span class="absolute inset-x-0 bottom-0 truncate bg-black/60 px-2 py-1 text-[11px] font-bold text-white opacity-0 transition group-hover:opacity-100">{{ gif.title || 'GIF' }}</span>
+              </button>
+            } @empty {
+              <div class="col-span-2 grid h-56 place-items-center text-sm font-semibold text-zinc-400">No GIFs found.</div>
+            }
+          </div>
+        }
+      } @else if (mediaPickerTab() === 'stickers') {
+        <div class="grid grid-cols-3 gap-2">
+          @for (sticker of filteredStickerOptions(); track sticker.name) {
+            <button class="group grid aspect-square cursor-pointer place-items-center rounded-lg bg-zinc-900 text-5xl ring-1 ring-white/5 transition hover:bg-zinc-700 hover:ring-indigo-400" type="button" [title]="sticker.name" [attr.aria-label]="'Insert ' + sticker.name" (click)="insertSticker(textarea, sticker.symbol)">
+              {{ sticker.symbol }}
+            </button>
+          } @empty {
+            <div class="col-span-3 grid h-56 place-items-center text-sm font-semibold text-zinc-400">No stickers found.</div>
+          }
+        </div>
+      } @else if (mediaPickerTab() === 'emoji') {
+        @for (group of filteredEmojiGroups(); track group.name) {
+          <section class="mb-4 last:mb-0">
+            <h3 class="mb-2 text-xs font-black uppercase tracking-wide text-zinc-400">{{ group.name }}</h3>
+            <div class="grid grid-cols-8 gap-1">
+              @for (emoji of group.emojis; track emoji.symbol) {
+                <button class="grid aspect-square cursor-pointer place-items-center rounded text-2xl transition hover:bg-zinc-700 focus:bg-zinc-700 focus:outline-none" type="button" [title]="emoji.name" [attr.aria-label]="'Insert ' + emoji.name" (click)="insertEmoji(textarea, emoji.symbol)">
+                  {{ emoji.symbol }}
+                </button>
+              }
+            </div>
+          </section>
+        } @empty {
+          <div class="grid h-full place-items-center text-sm font-semibold text-zinc-400">No emojis found.</div>
+        }
+      } @else {
+        @for (group of filteredKaomojiGroups(); track group.name) {
+          <section class="mb-5 last:mb-0">
+            <h3 class="mb-2 text-xs font-black text-zinc-400">{{ group.name }}</h3>
+            <div class="grid grid-cols-4 gap-2">
+              @for (kaomoji of group.emojis; track kaomoji.symbol) {
+                <button class="flex h-8 min-w-0 cursor-pointer items-center justify-center overflow-hidden rounded-lg bg-zinc-700/60 px-2 py-0 text-center text-[13px] font-normal leading-none text-zinc-100 ring-1 ring-white/5 transition hover:bg-zinc-600 hover:ring-indigo-400" type="button" [title]="kaomoji.name" [attr.aria-label]="'Insert ' + kaomoji.name" (click)="insertEmoji(textarea, kaomoji.symbol)">
+                  <span class="block max-w-full truncate whitespace-nowrap">{{ kaomoji.symbol }}</span>
+                </button>
+              }
+            </div>
+          </section>
+        } @empty {
+          <div class="grid h-full place-items-center text-sm font-semibold text-zinc-400">No kaomoji found.</div>
+        }
+      }
+    </div>
+
+    <div class="flex h-10 items-center justify-between border-t border-white/10 bg-zinc-900 px-3 text-[11px] font-semibold text-zinc-500">
+      @if (mediaPickerTab() === 'gifs') {
+        <span>Powered by GIPHY</span>
+      } @else {
+        <span>Pick one to insert it into your message.</span>
+      }
+      <span>{{ mediaPickerTab() }}</span>
+    </div>
+  </section>
+</ng-template>
+
 @if (deleteConfirmMessage(); as pendingMessage) {
+  @let pendingGif = gifPreview(pendingMessage.text);
   <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" (click)="cancelDelete()">
     <div class="w-full max-w-lg rounded-lg bg-zinc-800 shadow-2xl" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
       <div class="flex items-center justify-between px-5 pt-5 pb-2">
@@ -343,15 +462,25 @@
 
         <div class="max-h-[26rem] overflow-y-auto rounded border border-white/10 bg-zinc-900 p-4">
           <div class="flex items-start gap-3">
-            <div class="mt-0.5 grid size-10 shrink-0 place-items-center rounded-full text-xs font-bold text-zinc-950" [ngClass]="messageAuthorAvatarClass(pendingMessage.authorId)">
-              {{ messageAuthorInitials(pendingMessage.authorId) }}
+            <div class="relative mt-0.5 grid size-10 shrink-0 place-items-center overflow-hidden rounded-full text-xs font-bold text-zinc-950" [ngClass]="messageAuthorAvatarClass(pendingMessage.authorId)">
+              @if (pendingMessage.authorAvatarDataUrl; as avatarUrl) {
+                <img class="absolute inset-0 size-full object-cover" [src]="avatarUrl" alt="Profile avatar" />
+              } @else {
+                {{ messageAuthorInitials(pendingMessage.authorId) }}
+              }
             </div>
             <div class="min-w-0 flex-1">
               <div class="flex flex-wrap items-baseline gap-x-2">
                 <span class="text-sm font-semibold text-zinc-100">{{ messageAuthorName(pendingMessage.authorId) }}</span>
                 <time class="text-xs text-zinc-500">{{ formatDisplayTime(pendingMessage.time) }}</time>
               </div>
-              <p class="mt-1 whitespace-pre-wrap text-sm leading-5 text-zinc-300">{{ pendingMessage.text }}</p>
+              @if (pendingGif) {
+                <a class="mt-2 block w-full max-w-[320px] overflow-hidden rounded-lg border border-white/10 bg-zinc-950 shadow-lg shadow-black/20" [href]="pendingGif.gifUrl" target="_blank" rel="noreferrer" [attr.aria-label]="pendingGif.title">
+                  <img class="max-h-[220px] w-full object-cover" [src]="pendingGif.gifUrl" [alt]="pendingGif.title" />
+                </a>
+              } @else {
+                <p class="mt-1 whitespace-pre-wrap text-sm leading-5 text-zinc-300">{{ displayMessageText(pendingMessage.text) }}</p>
+              }
             </div>
           </div>
         </div>

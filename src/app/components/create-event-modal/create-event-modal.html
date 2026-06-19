@@ -1,0 +1,241 @@
+<div class="modal-backdrop absolute inset-0 z-[160] grid cursor-pointer place-items-center overflow-y-auto bg-black/75 px-4 py-6" (click)="closed.emit()">
+  <section class="w-full max-w-[560px] cursor-default rounded-xl border border-white/10 bg-zinc-800 p-6 shadow-2xl shadow-black/70" role="dialog" aria-modal="true" [attr.aria-label]="mode() === 'edit' ? 'Edit event' : 'Create event'" (click)="$event.stopPropagation()">
+    <header class="flex items-start justify-between gap-4">
+      <div class="min-w-0 flex-1">
+        <div class="grid grid-cols-3 gap-3">
+          <button class="h-8 cursor-pointer text-left text-xs font-bold transition" [ngClass]="stepIs('location') ? 'text-indigo-300' : 'text-zinc-400 hover:text-zinc-200'" type="button" (click)="wizardStep.set('location')">
+            <span class="mb-2 block h-1 rounded-full" [ngClass]="stepIs('location') ? 'bg-indigo-300' : 'bg-zinc-500'"></span>
+            Location
+          </button>
+          <button class="h-8 cursor-pointer text-left text-xs font-bold transition" [ngClass]="stepIs('info') ? 'text-indigo-300' : 'text-zinc-400 hover:text-zinc-200'" type="button" (click)="wizardStep.set('info')">
+            <span class="mb-2 block h-1 rounded-full" [ngClass]="stepIs('info') ? 'bg-indigo-300' : 'bg-zinc-500'"></span>
+            Event Info
+          </button>
+          <button class="h-8 cursor-pointer text-left text-xs font-bold transition" [ngClass]="stepIs('review') ? 'text-indigo-300' : 'text-zinc-400 hover:text-zinc-200'" type="button" [disabled]="!infoStepValid()" (click)="wizardStep.set('review')">
+            <span class="mb-2 block h-1 rounded-full" [ngClass]="stepIs('review') ? 'bg-indigo-300' : 'bg-zinc-500'"></span>
+            Review
+          </button>
+        </div>
+      </div>
+      <button class="grid size-9 cursor-pointer place-items-center rounded text-zinc-400 transition hover:bg-white/10 hover:text-white" type="button" (click)="closed.emit()" aria-label="Close event modal">
+        <svg lucideX class="size-6" aria-hidden="true"></svg>
+      </button>
+    </header>
+
+    @if (wizardStep() === 'location') {
+      <section class="mt-7">
+        <h2 class="text-2xl font-black text-white">Where is your event?</h2>
+        <p class="mt-2 text-base font-medium text-zinc-400">So no one gets lost on where to go.</p>
+
+        <div class="mt-6 grid gap-3">
+          <button class="flex cursor-pointer items-start gap-4 rounded-lg p-1 text-left transition hover:bg-white/5" type="button" (click)="selectWhere('Voice')">
+            <span class="mt-1 grid size-7 shrink-0 place-items-center rounded-full border" [ngClass]="eventType() === 'Voice' ? 'border-indigo-300 bg-indigo-500 text-white' : 'border-zinc-500 text-transparent'">•</span>
+            <span class="min-w-0">
+              <span class="flex items-center gap-2 text-xl font-semibold text-zinc-100">
+                <svg lucideVolume2 class="size-6" aria-hidden="true"></svg>
+                Voice Channel
+              </span>
+              <span class="mt-1 block text-sm font-medium leading-5 text-zinc-400">Hang out with voice, video, screenshare, and Go Live.</span>
+            </span>
+          </button>
+
+          <button class="flex cursor-pointer items-start gap-4 rounded-lg p-1 text-left transition hover:bg-white/5" type="button" (click)="selectWhere('SomewhereElse')">
+            <span class="mt-1 grid size-7 shrink-0 place-items-center rounded-full border" [ngClass]="eventType() !== 'Voice' ? 'border-indigo-300 bg-indigo-500 text-white' : 'border-zinc-500 text-transparent'">•</span>
+            <span class="min-w-0">
+              <span class="flex items-center gap-2 text-xl font-semibold text-zinc-100">
+                <svg lucideMapPin class="size-6" aria-hidden="true"></svg>
+                Somewhere Else
+              </span>
+              <span class="mt-1 block text-sm font-medium leading-5 text-zinc-400">Text channel, external link, or in-person location.</span>
+            </span>
+          </button>
+        </div>
+      </section>
+    } @else if (wizardStep() === 'info') {
+      <section class="mt-7">
+        <h2 class="text-2xl font-black text-white">Tell us about your event</h2>
+        <p class="mt-2 text-base font-medium text-zinc-400">{{ selectedWhereLabel() }}</p>
+
+        <div class="mt-5 grid gap-3">
+          @if (eventType() !== 'Voice') {
+            <div>
+              <span class="text-sm font-black text-zinc-100">Where exactly?</span>
+              <div class="mt-2 grid grid-cols-2 gap-3">
+                <button class="flex cursor-pointer items-center gap-3 rounded-lg border p-3 text-left transition" [ngClass]="eventType() === 'Location' ? 'border-indigo-400 bg-indigo-500/15 text-white' : 'border-white/10 bg-zinc-900 text-zinc-300 hover:bg-zinc-700/70'" type="button" (click)="selectType('Location')">
+                  <svg lucideMapPin class="size-5 shrink-0" aria-hidden="true"></svg>
+                  <span class="text-sm font-black">In Person</span>
+                </button>
+                <button class="flex cursor-pointer items-center gap-3 rounded-lg border p-3 text-left transition" [ngClass]="eventType() === 'External' ? 'border-indigo-400 bg-indigo-500/15 text-white' : 'border-white/10 bg-zinc-900 text-zinc-300 hover:bg-zinc-700/70'" type="button" (click)="selectType('External')">
+                  <svg lucideLink class="size-5 shrink-0" aria-hidden="true"></svg>
+                  <span class="text-sm font-black">External Link</span>
+                </button>
+              </div>
+            </div>
+          }
+
+          @if (eventType() === 'Voice') {
+            <label class="block">
+              <span class="text-sm font-black text-zinc-100">Voice Channel</span>
+              <select class="mt-2 h-11 w-full rounded-lg border border-white/10 bg-zinc-900 px-3 text-sm font-semibold text-zinc-100 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/60" [value]="voiceChannelName()" (change)="updateSignal($event, voiceChannelName.set)">
+                @for (channel of voiceChannels(); track channel) {
+                  <option [value]="channel">{{ channel }}</option>
+                }
+              </select>
+            </label>
+          } @else if (eventType() === 'External') {
+            <label class="block">
+              <span class="text-sm font-black text-zinc-100">External Link</span>
+              <input class="mt-2 h-11 w-full rounded-lg border border-white/10 bg-zinc-900 px-3 text-sm font-semibold text-zinc-100 outline-none placeholder:text-zinc-500 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/60" [value]="externalUrl()" (input)="updateSignal($event, externalUrl.set)" placeholder="https://..." />
+            </label>
+          } @else {
+            <label class="block">
+              <span class="text-sm font-black text-zinc-100">Location</span>
+              <input class="mt-2 h-11 w-full rounded-lg border border-white/10 bg-zinc-900 px-3 text-sm font-semibold text-zinc-100 outline-none placeholder:text-zinc-500 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/60" [value]="physicalLocation()" (input)="updateSignal($event, physicalLocation.set)" placeholder="Coffee shop, campus library, room 204..." />
+            </label>
+          }
+
+          <label class="block">
+            <span class="text-sm font-black text-zinc-100">Event Title</span>
+            <div class="mt-2 flex h-12 items-center gap-3 rounded-lg border border-white/10 bg-zinc-900 px-4 focus-within:border-indigo-500 focus-within:ring-1 focus-within:ring-indigo-500/60">
+              <svg lucideCalendarDays class="size-5 shrink-0 text-zinc-300" aria-hidden="true"></svg>
+              <input class="min-w-0 flex-1 bg-transparent text-base font-medium text-zinc-100 outline-none placeholder:text-zinc-500" [value]="title()" (input)="updateSignal($event, title.set)" placeholder="Game night, study session, art critique..." autofocus />
+              <svg lucideSmile class="size-5 shrink-0 text-zinc-400" aria-hidden="true"></svg>
+            </div>
+          </label>
+
+          <div class="grid grid-cols-2 gap-x-4 gap-y-3">
+            <div class="relative">
+              <span class="text-sm font-black text-zinc-100">Start Date <span class="text-rose-300">*</span></span>
+              <button class="mt-2 flex h-12 w-full cursor-pointer items-center justify-between rounded-lg border border-white/10 bg-zinc-900 px-4 text-left text-base font-semibold text-zinc-100 transition hover:border-zinc-500" type="button" (click)="toggleDatePicker('start')">
+                <span>{{ formattedStartDate() }}</span>
+                <svg lucideCalendarDays class="size-5 text-zinc-300" aria-hidden="true"></svg>
+              </button>
+              @if (activeDatePicker() === 'start') {
+                <ng-container *ngTemplateOutlet="calendarPicker"></ng-container>
+              }
+            </div>
+
+            <div class="relative">
+              <span class="text-sm font-black text-zinc-100">Start Time <span class="text-rose-300">*</span></span>
+              <button class="mt-2 flex h-12 w-full cursor-pointer items-center justify-between rounded-lg border bg-zinc-900 px-4 text-left text-base font-semibold text-zinc-100 transition" [ngClass]="activeTimePicker() === 'start' ? 'border-indigo-500 ring-1 ring-indigo-500/60' : 'border-white/10 hover:border-zinc-500'" type="button" (click)="toggleTimePicker('start')">
+                <span>{{ formattedStartTime() }}</span>
+                <span class="text-2xl leading-none" aria-hidden="true">{{ activeTimePicker() === 'start' ? '^' : '⌄' }}</span>
+              </button>
+              @if (activeTimePicker() === 'start') {
+                <ng-container *ngTemplateOutlet="timePicker; context: { target: 'start', selectedTime: startTime() }"></ng-container>
+              }
+            </div>
+
+            <div class="relative">
+              <span class="text-sm font-black text-zinc-100">End Date <span class="text-rose-300">*</span></span>
+              <button class="mt-2 flex h-12 w-full cursor-pointer items-center justify-between rounded-lg border border-white/10 bg-zinc-900 px-4 text-left text-base font-semibold text-zinc-100 transition hover:border-zinc-500" type="button" (click)="toggleDatePicker('end')">
+                <span>{{ formattedEndDate() }}</span>
+                <svg lucideCalendarDays class="size-5 text-zinc-300" aria-hidden="true"></svg>
+              </button>
+              @if (activeDatePicker() === 'end') {
+                <ng-container *ngTemplateOutlet="calendarPicker"></ng-container>
+              }
+            </div>
+
+            <div class="relative">
+              <span class="text-sm font-black text-zinc-100">End Time <span class="text-rose-300">*</span></span>
+              <button class="mt-2 flex h-12 w-full cursor-pointer items-center justify-between rounded-lg border bg-zinc-900 px-4 text-left text-base font-semibold text-zinc-100 transition" [ngClass]="activeTimePicker() === 'end' ? 'border-indigo-500 ring-1 ring-indigo-500/60' : 'border-white/10 hover:border-zinc-500'" type="button" (click)="toggleTimePicker('end')">
+                <span>{{ formattedEndTime() }}</span>
+                <span class="text-2xl leading-none" aria-hidden="true">{{ activeTimePicker() === 'end' ? '^' : '⌄' }}</span>
+              </button>
+              @if (activeTimePicker() === 'end') {
+                <ng-container *ngTemplateOutlet="timePicker; context: { target: 'end', selectedTime: endTime() }"></ng-container>
+              }
+            </div>
+          </div>
+
+          <label class="block">
+            <span class="text-sm font-black text-zinc-100">Description</span>
+            <textarea class="mt-2 min-h-24 w-full resize-none rounded-lg border border-white/10 bg-zinc-900 px-4 py-3 text-sm font-medium leading-5 text-zinc-100 outline-none placeholder:text-zinc-500 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/60" [value]="description()" (input)="updateSignal($event, description.set)" placeholder="Add a few details so people know what to expect."></textarea>
+          </label>
+        </div>
+      </section>
+    } @else {
+      <section class="mt-7">
+        <h2 class="text-2xl font-black text-white">Review your event</h2>
+        <p class="mt-2 text-base font-medium text-zinc-400">Make sure everything looks right before posting it.</p>
+
+        <article class="mt-5 rounded-xl border border-white/10 bg-zinc-900 p-4">
+          <div class="flex items-start gap-4">
+            <div class="grid size-14 shrink-0 place-items-center rounded-2xl bg-indigo-500 text-white">
+              @if (eventType() === 'Voice') {
+                <svg lucideVolume2 class="size-7" aria-hidden="true"></svg>
+              } @else if (eventType() === 'External') {
+                <svg lucideLink class="size-7" aria-hidden="true"></svg>
+              } @else {
+                <svg lucideMapPin class="size-7" aria-hidden="true"></svg>
+              }
+            </div>
+            <div class="min-w-0 flex-1">
+              <h3 class="truncate text-xl font-black text-white">{{ title() || 'Untitled event' }}</h3>
+              <p class="mt-1 text-sm font-semibold text-zinc-400">{{ selectedLocationText() }}</p>
+              <p class="mt-2 text-sm font-semibold text-zinc-300">Starts {{ formattedStartDate() }} at {{ formattedStartTime() }}</p>
+              <p class="mt-1 text-sm font-semibold text-zinc-400">Ends {{ formattedEndDate() }} at {{ formattedEndTime() }}</p>
+              @if (description()) {
+                <p class="mt-4 whitespace-pre-wrap text-sm font-medium leading-5 text-zinc-300">{{ description() }}</p>
+              }
+            </div>
+          </div>
+        </article>
+      </section>
+    }
+
+    <footer class="mt-7 flex items-center justify-end gap-3">
+      @if (wizardStep() === 'location') {
+        <button class="h-12 min-w-32 cursor-pointer rounded-lg bg-zinc-700/70 px-5 text-base font-bold text-white transition hover:bg-zinc-700" type="button" (click)="closed.emit()">Cancel</button>
+      } @else {
+        <button class="h-12 min-w-32 cursor-pointer rounded-lg bg-zinc-700/70 px-5 text-base font-bold text-white transition hover:bg-zinc-700" type="button" (click)="previousStep()">Back</button>
+      }
+      <button class="h-12 min-w-32 cursor-pointer rounded-lg bg-indigo-500 px-5 text-base font-bold text-white transition hover:bg-indigo-600 disabled:cursor-not-allowed disabled:bg-indigo-500/60 disabled:text-zinc-400" type="button" [disabled]="nextDisabled()" (click)="submitOrContinue()">{{ primaryButtonText() }}</button>
+    </footer>
+  </section>
+</div>
+
+<ng-template #calendarPicker>
+  <section class="absolute left-0 top-[calc(100%+8px)] z-[170] w-[360px] rounded-lg border border-white/10 bg-zinc-800 p-5 shadow-2xl shadow-black/60" role="dialog" aria-label="Choose date">
+    <header class="flex items-center justify-between">
+      <button class="grid size-8 cursor-pointer place-items-center rounded bg-zinc-700 text-zinc-200 transition hover:bg-zinc-600 disabled:cursor-not-allowed disabled:opacity-40" type="button" [disabled]="!canGoPreviousMonth()" (click)="previousMonth()" aria-label="Previous month">‹</button>
+      <h3 class="text-sm font-black text-zinc-100">{{ visibleCalendarLabel() }}</h3>
+      <button class="grid size-8 cursor-pointer place-items-center rounded bg-zinc-700 text-zinc-200 transition hover:bg-zinc-600 disabled:cursor-not-allowed disabled:opacity-40" type="button" [disabled]="!canGoNextMonth()" (click)="nextMonth()" aria-label="Next month">›</button>
+    </header>
+
+    <div class="mt-5 grid grid-cols-7 border-b border-zinc-950 text-center text-xs font-black uppercase text-zinc-400">
+      <span class="pb-3">Su</span>
+      <span class="pb-3">Mo</span>
+      <span class="pb-3">Tu</span>
+      <span class="pb-3">We</span>
+      <span class="pb-3">Th</span>
+      <span class="pb-3">Fr</span>
+      <span class="pb-3">Sa</span>
+    </div>
+
+    <div class="grid grid-cols-7 overflow-hidden rounded-b border border-t-0 border-zinc-950">
+      @for (day of calendarDays(); track day.date) {
+        <button class="grid h-10 cursor-pointer place-items-center border-r border-b border-zinc-950 text-sm font-bold transition last:border-r-0 disabled:cursor-not-allowed" [ngClass]="[
+          day.selected ? 'bg-indigo-500 text-white' : day.inCurrentMonth ? 'bg-zinc-800 text-zinc-100 hover:bg-zinc-700' : 'bg-zinc-800/70 text-zinc-500',
+          day.disabled ? 'opacity-35 hover:bg-zinc-800' : ''
+        ]" type="button" [disabled]="day.disabled" (click)="selectDate(day.date)">
+          {{ day.day }}
+        </button>
+      }
+    </div>
+  </section>
+</ng-template>
+
+<ng-template #timePicker let-target="target" let-selectedTime="selectedTime">
+  <section class="absolute left-0 top-[calc(100%+8px)] z-[170] max-h-64 w-full overflow-y-auto rounded-lg border border-white/10 bg-zinc-800 py-2 shadow-2xl shadow-black/60" role="listbox" aria-label="Choose time">
+    @for (time of timeOptions; track time) {
+      <button class="flex h-12 w-full cursor-pointer items-center justify-between px-4 text-left text-base font-semibold transition hover:bg-zinc-700" [ngClass]="time === selectedTime ? 'bg-zinc-700 text-white' : 'text-zinc-200'" type="button" (click)="selectTime(target, time)">
+        <span>{{ formatTimeLabel(time) }}</span>
+        @if (time === selectedTime) {
+          <span class="text-lg leading-none" aria-hidden="true">✓</span>
+        }
+      </button>
+    }
+  </section>
+</ng-template>

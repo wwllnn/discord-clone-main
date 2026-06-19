@@ -1,0 +1,92 @@
+<div class="modal-backdrop absolute inset-0 z-[160] grid cursor-pointer place-items-center overflow-y-auto bg-black/75 px-4 py-6" (click)="closed.emit()">
+  <section class="w-full max-w-[600px] cursor-default rounded-xl border border-white/10 bg-zinc-800 p-7 shadow-2xl shadow-black/70" role="dialog" aria-modal="true" [attr.aria-label]="mode() === 'edit' ? 'Edit channel' : 'Create channel'" (click)="$event.stopPropagation()">
+    <header class="flex items-start justify-between gap-4">
+      <div>
+        <h2 class="text-2xl font-black text-white">{{ mode() === 'edit' ? 'Edit Channel' : 'Create Channel' }}</h2>
+        <p class="mt-2 text-base font-medium text-zinc-400">in {{ sectionLabel() }}</p>
+      </div>
+      <button class="grid size-9 cursor-pointer place-items-center rounded text-zinc-400 transition hover:bg-white/10 hover:text-white" type="button" (click)="closed.emit()" aria-label="Close create channel modal">
+        <svg lucideX class="size-6" aria-hidden="true"></svg>
+      </button>
+    </header>
+
+    @if (mode() === 'create') {
+      <div class="mt-8">
+        <h3 class="text-sm font-black text-zinc-100">Channel Type</h3>
+        <div class="mt-4 space-y-5">
+          <button class="flex w-full cursor-pointer items-start gap-4 rounded-md text-left" type="button" (click)="selectType('text')">
+            <span class="mt-1 grid size-6 shrink-0 place-items-center rounded-full border border-zinc-500" [ngClass]="selectedType() === 'text' ? 'border-indigo-400 bg-indigo-500' : ''">
+              @if (selectedType() === 'text') {
+                <span class="size-2 rounded-full bg-white"></span>
+              }
+            </span>
+            <span class="min-w-0">
+              <span class="flex items-center gap-3 text-xl font-semibold text-zinc-100">
+                <svg lucideHash class="size-6 text-white" aria-hidden="true"></svg>
+                <span>Text</span>
+              </span>
+              <span class="mt-1 block text-base font-medium text-zinc-400">Send messages, images, GIFs, emoji, opinions, and puns</span>
+            </span>
+          </button>
+
+          <button class="flex w-full cursor-pointer items-start gap-4 rounded-md text-left" type="button" (click)="selectType('voice')">
+            <span class="mt-1 grid size-6 shrink-0 place-items-center rounded-full border border-zinc-500" [ngClass]="selectedType() === 'voice' ? 'border-indigo-400 bg-indigo-500' : ''">
+              @if (selectedType() === 'voice') {
+                <span class="size-2 rounded-full bg-white"></span>
+              }
+            </span>
+            <span class="min-w-0">
+              <span class="flex items-center gap-3 text-xl font-semibold text-zinc-100">
+                <svg lucideVolume2 class="size-6 text-white" aria-hidden="true"></svg>
+                <span>Voice</span>
+              </span>
+              <span class="mt-1 block text-base font-medium text-zinc-400">Hang out together with voice, video, and screen share</span>
+            </span>
+          </button>
+
+          <button class="flex w-full cursor-not-allowed items-start gap-4 rounded-md text-left opacity-60" type="button" disabled>
+            <span class="mt-1 grid size-6 shrink-0 place-items-center rounded-full border border-zinc-500"></span>
+            <span class="min-w-0">
+              <span class="flex items-center gap-3 text-xl font-semibold text-zinc-100">
+                <svg lucideMessageCircle class="size-6 text-white" aria-hidden="true"></svg>
+                <span>Forum</span>
+              </span>
+              <span class="mt-1 block text-base font-medium text-zinc-400">Create a space for organized discussions</span>
+            </span>
+          </button>
+        </div>
+      </div>
+    }
+
+    <label class="block text-sm font-black text-zinc-100" [ngClass]="mode() === 'edit' ? 'mt-8' : 'mt-8'" for="channel-name">Channel Name</label>
+    <div class="mt-3 flex h-12 items-center gap-3 rounded-lg border border-indigo-500 bg-zinc-900 px-4 ring-1 ring-indigo-500/60">
+      @if (selectedType() === 'voice') {
+        <svg lucideVolume2 class="size-5 shrink-0 text-zinc-300" aria-hidden="true"></svg>
+      } @else {
+        <svg lucideHash class="size-5 shrink-0 text-zinc-300" aria-hidden="true"></svg>
+      }
+      <input id="channel-name" class="min-w-0 flex-1 bg-transparent text-base font-medium text-zinc-100 outline-none placeholder:text-zinc-500" [value]="channelName()" (input)="updateName($event)" placeholder="new-channel" autofocus />
+      <svg lucideSmile class="size-5 shrink-0 text-zinc-400" aria-hidden="true"></svg>
+    </div>
+
+    @if (mode() === 'create') {
+      <div class="mt-7 flex items-start justify-between gap-5">
+        <div class="flex min-w-0 gap-3">
+          <svg lucideLock class="mt-0.5 size-5 shrink-0 text-zinc-400" aria-hidden="true"></svg>
+          <div class="min-w-0">
+            <p class="text-base font-black text-zinc-100">Private Channel</p>
+            <p class="mt-1 max-w-[420px] text-sm font-medium leading-5 text-zinc-400">Only selected members and roles will be able to view this channel.</p>
+          </div>
+        </div>
+        <button class="relative h-7 w-14 shrink-0 cursor-pointer rounded-full border border-white/10 bg-zinc-900 transition" [ngClass]="privateChannel() ? 'bg-indigo-500' : ''" type="button" (click)="togglePrivateChannel()" [attr.aria-pressed]="privateChannel()" aria-label="Toggle private channel">
+          <span class="absolute top-1 size-5 rounded-full bg-white transition" [ngClass]="privateChannel() ? 'left-8' : 'left-1'"></span>
+        </button>
+      </div>
+    }
+
+    <footer class="mt-8 grid grid-cols-2 gap-3">
+      <button class="h-12 cursor-pointer rounded-lg bg-zinc-700/70 text-base font-bold text-white transition hover:bg-zinc-700" type="button" (click)="closed.emit()">Cancel</button>
+      <button class="h-12 cursor-pointer rounded-lg bg-indigo-500 text-base font-bold text-white transition hover:bg-indigo-600 disabled:cursor-not-allowed disabled:bg-indigo-500/60 disabled:text-zinc-400" type="button" [disabled]="!channelName().trim() || selectedType() === 'forum'" (click)="createChannel()">{{ mode() === 'edit' ? 'Save Changes' : 'Create Channel' }}</button>
+    </footer>
+  </section>
+</div>

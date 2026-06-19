@@ -17,6 +17,9 @@ export class Member {
   private readonly destroyRef = inject(DestroyRef);
   private readonly apiBaseUrl = apiBaseUrl();
   private readonly serverMemberIdsState = signal<Record<string, string[]>>(serverMemberIds);
+  private readonly memberByIdState = signal<Record<string, MemberItem>>(
+    Object.fromEntries(seedMembers.map((member) => [member.id, member])),
+  );
   readonly members: MemberItem[] = seedMembers;
 
   constructor() {
@@ -40,7 +43,7 @@ export class Member {
     }
 
     return ids
-      .map((id) => this.members.find((m) => m.id === id))
+      .map((id) => this.memberByIdState()[id])
       .filter((m): m is MemberItem => m !== undefined);
   }
 
@@ -49,6 +52,10 @@ export class Member {
       .get<MemberItem[]>(`${this.apiBaseUrl}/api/servers/${serverId}/members`, { withCredentials: true })
       .subscribe({
         next: (members) => {
+          this.memberByIdState.update((memberById) => ({
+            ...memberById,
+            ...Object.fromEntries(members.map((member) => [member.id, member])),
+          }));
           this.serverMemberIdsState.update((memberIds) => ({
             ...memberIds,
             [serverId]: members.map((member) => member.id),
@@ -65,8 +72,32 @@ export class Member {
     }));
   }
 
+  addAdminRole(serverId: string, memberId: string, afterAdd?: () => void) {
+    this.http
+      .post(`${this.apiBaseUrl}/api/servers/${serverId}/members/${memberId}/roles/admin`, {}, { withCredentials: true })
+      .subscribe({
+        next: () => {
+          this.loadMembersForServer(serverId);
+          afterAdd?.();
+        },
+        error: () => undefined,
+      });
+  }
+
+  removeAdminRole(serverId: string, memberId: string, afterRemove?: () => void) {
+    this.http
+      .delete(`${this.apiBaseUrl}/api/servers/${serverId}/members/${memberId}/roles/admin`, { withCredentials: true })
+      .subscribe({
+        next: () => {
+          this.loadMembersForServer(serverId);
+          afterRemove?.();
+        },
+        error: () => undefined,
+      });
+  }
+
   memberById(memberId: string | null) {
-    return this.members.find((member) => member.id === memberId);
+    return memberId ? this.memberByIdState()[memberId] : undefined;
   }
 
   memberByName(name: string) {

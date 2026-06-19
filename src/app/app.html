@@ -20,13 +20,15 @@
             <svg lucideMessageSquareText class="size-3" aria-hidden="true"></svg>
           } @else if (mainView() === 'discover') {
             <svg lucideCompass class="size-3" aria-hidden="true"></svg>
+          } @else if (mainView() === 'events') {
+            <svg lucideCalendarDays class="size-3" aria-hidden="true"></svg>
           } @else if (selectedServer().iconDataUrl) {
             <img class="size-full object-cover" [src]="selectedServer().iconDataUrl" [alt]="selectedServer().name + ' icon'" />
           } @else {
             {{ serverInitials(selectedServer().name) }}
           }
         </span>
-        <span class="max-w-64 truncate">{{ mainView() === 'friends' ? 'Friends' : mainView() === 'dm' ? 'Direct Messages' : mainView() === 'discover' ? 'Discover' : selectedServer().name }}</span>
+        <span class="max-w-64 truncate">{{ mainView() === 'friends' ? 'Friends' : mainView() === 'dm' ? 'Direct Messages' : mainView() === 'discover' ? 'Discover' : mainView() === 'events' ? 'Events' : selectedServer().name }}</span>
       </div>
 
       <div class="absolute right-2 top-0 flex h-full items-center gap-1">
@@ -71,10 +73,22 @@
       </div>
     }
 
+    @if (categoryContextMenu(); as menu) {
+      <button class="fixed inset-0 z-[85] cursor-default" type="button" (click)="closeCategoryContextMenu()" aria-label="Close category menu"></button>
+      <section class="fixed z-[90] w-56 rounded-lg border border-white/10 bg-zinc-800 p-2 text-sm font-bold text-zinc-100 shadow-2xl shadow-black/60" [style.left.px]="menu.left" [style.top.px]="menu.top" role="menu" aria-label="Category menu" (click)="$event.stopPropagation()">
+        <button class="flex h-10 w-full cursor-pointer items-center rounded px-3 text-left transition hover:bg-indigo-500 hover:text-white" type="button" role="menuitem" (click)="openEditCategoryModal(menu.categoryKind)">
+          Edit Category
+        </button>
+        <button class="flex h-10 w-full cursor-pointer items-center rounded px-3 text-left text-rose-300 transition hover:bg-rose-500 hover:text-white" type="button" role="menuitem" (click)="openDeleteCategoryModal(menu.categoryKind)">
+          Delete Category
+        </button>
+      </section>
+    }
+
     <!-- Channel/sidebar area switches between server navigation and DM navigation. -->
     <aside class="hidden min-h-0 border-r border-zinc-800 bg-zinc-950 md:col-start-2 md:row-start-1 md:flex md:flex-col">
       <header class="relative flex h-12 items-center justify-between border-b border-zinc-800 px-4 shadow-sm">
-        @if (mainView() === 'server') {
+        @if (mainView() === 'server' || mainView() === 'events') {
           @if (serverMenuVisible()) {
             <button class="fixed inset-0 z-40 cursor-default" type="button" (click)="closeServerMenu()" aria-label="Close server menu"></button>
           }
@@ -92,11 +106,6 @@
           </button>
           @if (serverMenuVisible()) {
             <section class="absolute left-3 right-3 top-[58px] z-50 rounded-md border border-white/10 bg-zinc-800 p-2 text-sm font-bold text-zinc-100 shadow-2xl shadow-black/50" role="menu" aria-label="Server menu" (click)="$event.stopPropagation()">
-              <button class="flex h-9 w-full cursor-pointer items-center gap-3 rounded px-2 text-left transition hover:bg-indigo-500 hover:text-white" type="button" role="menuitem">
-                <span class="min-w-0 flex-1 truncate">Server Boost</span>
-                <svg lucideShield class="size-4 shrink-0 text-zinc-400" aria-hidden="true"></svg>
-              </button>
-              <div class="my-2 h-px bg-white/10"></div>
               <button class="flex h-9 w-full cursor-pointer items-center gap-3 rounded px-2 text-left transition hover:bg-indigo-500 hover:text-white" type="button" role="menuitem" (click)="openInviteModal()">
                 <span class="min-w-0 flex-1 truncate">Invite to Server</span>
                 <span class="relative grid size-5 shrink-0 place-items-center text-zinc-400">
@@ -104,48 +113,19 @@
                   <svg lucidePlus class="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full bg-zinc-800 text-zinc-300" aria-hidden="true"></svg>
                 </span>
               </button>
-              <button class="flex h-9 w-full cursor-pointer items-center gap-3 rounded px-2 text-left transition hover:bg-indigo-500 hover:text-white" type="button" role="menuitem">
-                <span class="min-w-0 flex-1 truncate">Server Settings</span>
-                <svg lucideSettings class="size-4 shrink-0 text-zinc-400" aria-hidden="true"></svg>
-              </button>
-              <button class="flex h-9 w-full cursor-pointer items-center gap-3 rounded px-2 text-left transition hover:bg-indigo-500 hover:text-white" type="button" role="menuitem">
-                <span class="min-w-0 flex-1 truncate">Create Channel</span>
-                <svg lucidePlus class="size-4 shrink-0 rounded-full bg-zinc-400 text-zinc-800" aria-hidden="true"></svg>
-              </button>
-              <button class="flex h-9 w-full cursor-pointer items-center gap-3 rounded px-2 text-left transition hover:bg-indigo-500 hover:text-white" type="button" role="menuitem">
-                <span class="min-w-0 flex-1 truncate">Create Category</span>
-                <span class="grid size-4 shrink-0 place-items-center rounded-sm bg-zinc-400 text-zinc-800">
-                  <svg lucidePlus class="size-3" aria-hidden="true"></svg>
-                </span>
-              </button>
-              <button class="flex h-9 w-full cursor-pointer items-center gap-3 rounded px-2 text-left transition hover:bg-indigo-500 hover:text-white" type="button" role="menuitem">
-                <span class="min-w-0 flex-1 truncate">Create Event</span>
-                <span class="relative grid size-5 shrink-0 place-items-center text-zinc-400">
-                  <svg lucideCalendarDays class="size-4" aria-hidden="true"></svg>
-                  <svg lucidePlus class="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full bg-zinc-800 text-zinc-300" aria-hidden="true"></svg>
-                </span>
-              </button>
-              <button class="flex h-9 w-full cursor-pointer items-center gap-3 rounded px-2 text-left transition hover:bg-indigo-500 hover:text-white" type="button" role="menuitem">
+              @if (currentUserCanManageChannels()) {
+                <button class="flex h-9 w-full cursor-pointer items-center gap-3 rounded px-2 text-left transition hover:bg-indigo-500 hover:text-white" type="button" role="menuitem" (click)="openCreateChannelModal('text')">
+                  <span class="min-w-0 flex-1 truncate">Create Channel</span>
+                  <svg lucidePlus class="size-4 shrink-0 rounded-full bg-zinc-400 text-zinc-800" aria-hidden="true"></svg>
+                </button>
+                <button class="flex h-9 w-full cursor-pointer items-center gap-3 rounded px-2 text-left transition hover:bg-indigo-500 hover:text-white" type="button" role="menuitem" (click)="openEditServerModal()">
+                  <span class="min-w-0 flex-1 truncate">Edit Server</span>
+                  <svg lucideSettings class="size-4 shrink-0 text-zinc-400" aria-hidden="true"></svg>
+                </button>
+              }
+              <button class="flex h-9 w-full cursor-pointer items-center gap-3 rounded px-2 text-left transition hover:bg-indigo-500 hover:text-white" type="button" role="menuitem" (click)="openDiscovery('apps')">
                 <span class="min-w-0 flex-1 truncate">App Directory</span>
                 <svg lucideSparkles class="size-4 shrink-0 text-zinc-400" aria-hidden="true"></svg>
-              </button>
-              <div class="my-2 h-px bg-white/10"></div>
-              <button class="flex h-9 w-full cursor-pointer items-center gap-3 rounded px-2 text-left transition hover:bg-indigo-500 hover:text-white" type="button" role="menuitem">
-                <span class="min-w-0 flex-1 truncate">Notification Settings</span>
-                <svg lucideBell class="size-4 shrink-0 text-zinc-400" aria-hidden="true"></svg>
-              </button>
-              <button class="flex h-9 w-full cursor-pointer items-center gap-3 rounded px-2 text-left transition hover:bg-indigo-500 hover:text-white" type="button" role="menuitem">
-                <span class="min-w-0 flex-1 truncate">Privacy Settings</span>
-                <svg lucideShield class="size-4 shrink-0 text-zinc-400" aria-hidden="true"></svg>
-              </button>
-              <div class="my-2 h-px bg-white/10"></div>
-              <button class="flex h-9 w-full cursor-pointer items-center gap-3 rounded px-2 text-left transition hover:bg-indigo-500 hover:text-white" type="button" role="menuitem">
-                <span class="min-w-0 flex-1 truncate">Edit Per-server Profile</span>
-                <svg lucidePencil class="size-4 shrink-0 text-zinc-400" aria-hidden="true"></svg>
-              </button>
-              <button class="flex h-9 w-full cursor-pointer items-center gap-3 rounded px-2 text-left transition hover:bg-indigo-500 hover:text-white" type="button" role="menuitem">
-                <span class="min-w-0 flex-1 truncate">Hide Muted Channels</span>
-                <span class="size-5 shrink-0 rounded border border-zinc-500"></span>
               </button>
               <div class="my-2 h-px bg-white/10"></div>
               <button class="flex h-9 w-full cursor-pointer items-center gap-3 rounded px-2 text-left text-rose-300 transition hover:bg-rose-500 hover:text-white disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent disabled:hover:text-rose-300" type="button" role="menuitem" [disabled]="servers().length <= 1" (click)="leaveSelectedServer()">
@@ -168,9 +148,9 @@
 
       <section class="flex-1 overflow-y-auto px-2 pb-3 pt-3">
         <!-- Server mode shows shortcuts plus text/voice channels. -->
-        @if (mainView() === 'server') {
+        @if (mainView() === 'server' || mainView() === 'events') {
           <nav class="space-y-1 border-b border-white/10 pb-3" aria-label="Server shortcuts">
-            <button class="flex w-full cursor-pointer items-center gap-3 rounded px-2 py-2 text-left text-sm font-semibold text-zinc-400 transition hover:bg-white/5 hover:text-zinc-200">
+            <button class="flex w-full cursor-pointer items-center gap-3 rounded px-2 py-2 text-left text-sm font-semibold text-zinc-400 transition hover:bg-white/5 hover:text-zinc-200 data-[active=true]:bg-zinc-700 data-[active=true]:text-white" [attr.data-active]="mainView() === 'events'" type="button" (click)="openEvents()">
               <svg lucideCalendarDays class="size-5 shrink-0" aria-hidden="true"></svg>
               <span class="truncate">Events</span>
             </button>
@@ -180,21 +160,73 @@
             </button>
           </nav>
 
-          @if (informationChannels().length) {
+          @if (informationChannels().length && !channelCategoryDeleted('information')) {
             <div class="mt-3">
               <div class="group mb-1 flex items-center justify-between px-1 text-xs font-semibold text-zinc-400">
-                <button class="flex cursor-pointer items-center gap-1 rounded py-1 text-left hover:text-zinc-200" aria-label="Collapse information channels">
-                  <span>Information</span>
-                  <svg lucideChevronDown class="size-3.5" aria-hidden="true"></svg>
+                <button class="flex cursor-pointer items-center gap-1 rounded py-1 text-left hover:text-zinc-200" type="button" (click)="toggleInformationChannelsCollapsed()" (contextmenu)="openCategoryContextMenu($event, 'information')" [attr.aria-expanded]="!informationChannelsCollapsed()" aria-label="Toggle information channels">
+                  <span>{{ channelCategoryLabel('information') }}</span>
+                  @if (informationChannelsCollapsed()) {
+                    <svg lucideChevronRight class="size-3.5" aria-hidden="true"></svg>
+                  } @else {
+                    <svg lucideChevronDown class="size-3.5" aria-hidden="true"></svg>
+                  }
                 </button>
-                <button class="grid size-6 cursor-pointer place-items-center rounded text-zinc-400 hover:bg-white/10 hover:text-white" aria-label="Create information channel" title="Create channel">
-                  <svg lucidePlus class="size-4" aria-hidden="true"></svg>
-                </button>
+                @if (currentUserCanManageChannels()) {
+                  <button class="grid size-6 cursor-pointer place-items-center rounded text-zinc-400 hover:bg-white/10 hover:text-white" type="button" aria-label="Create information channel" title="Create channel" (click)="openCreateChannelModal('text')">
+                    <svg lucidePlus class="size-4" aria-hidden="true"></svg>
+                  </button>
+                }
               </div>
 
-              <nav class="space-y-1" aria-label="Information channels">
-                <!-- track channel.name helps Angular update lists efficiently. -->
-                @for (channel of informationChannels(); track channel.name) {
+              @if (!informationChannelsCollapsed()) {
+                <nav class="space-y-1" aria-label="Information channels">
+                  <!-- track channel.name helps Angular update lists efficiently. -->
+                  @for (channel of informationChannels(); track channel.name) {
+                    <div class="group flex items-center rounded text-zinc-400 transition hover:bg-white/5 focus-within:bg-white/5 data-[active=true]:bg-zinc-700 data-[active=true]:text-white" [attr.data-active]="channel.name === selectedChannelName()">
+                      <button class="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-left text-sm font-medium hover:text-white" [attr.aria-label]="'Open #' + channel.name" (click)="selectChannel(channel.name)">
+                        <svg lucideHash class="size-4 shrink-0 text-zinc-500" aria-hidden="true"></svg>
+                        <span class="truncate">{{ channel.name }}</span>
+                      </button>
+                      <div class="mr-1 flex shrink-0 items-center gap-0.5 opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100">
+                        <button class="grid size-6 cursor-pointer place-items-center rounded text-zinc-400 hover:bg-white/10 hover:text-white" type="button" [attr.aria-label]="'Add people to #' + channel.name" title="Add people" (click)="openInviteModal(); $event.stopPropagation()">
+                          <span class="relative grid size-4 place-items-center">
+                            <svg lucideUsers class="size-3.5" aria-hidden="true"></svg>
+                            <svg lucidePlus class="absolute -bottom-1 -right-1 size-2.5 rounded-full bg-zinc-700 text-white" aria-hidden="true"></svg>
+                          </span>
+                        </button>
+                        <button class="grid size-6 cursor-pointer place-items-center rounded text-zinc-400 hover:bg-white/10 hover:text-white" [attr.aria-label]="'Edit #' + channel.name" title="Edit channel" type="button" (click)="openEditChannelModal(channel.name, channelCategoryLabel('information')); $event.stopPropagation()">
+                          <svg lucideSettings class="size-3.5" aria-hidden="true"></svg>
+                        </button>
+                      </div>
+                    </div>
+                  }
+                </nav>
+              }
+            </div>
+          }
+
+          @if (!channelCategoryDeleted('text')) {
+          <div class="mt-4">
+            <div class="group mb-1 flex items-center justify-between px-1 text-xs font-semibold text-zinc-400">
+              <button class="flex cursor-pointer items-center gap-1 rounded py-1 text-left hover:text-zinc-200" type="button" (click)="toggleTextChannelsCollapsed()" (contextmenu)="openCategoryContextMenu($event, 'text')" [attr.aria-expanded]="!textChannelsCollapsed()" aria-label="Toggle text channels">
+                <span>{{ channelCategoryLabel('text') }}</span>
+                @if (textChannelsCollapsed()) {
+                  <svg lucideChevronRight class="size-3.5" aria-hidden="true"></svg>
+                } @else {
+                  <svg lucideChevronDown class="size-3.5" aria-hidden="true"></svg>
+                }
+              </button>
+              @if (currentUserCanManageChannels()) {
+                <button class="grid size-6 cursor-pointer place-items-center rounded text-zinc-400 hover:bg-white/10 hover:text-white" type="button" aria-label="Create text channel" title="Create channel" (click)="openCreateChannelModal('text')">
+                  <svg lucidePlus class="size-4" aria-hidden="true"></svg>
+                </button>
+              }
+            </div>
+
+            @if (!textChannelsCollapsed()) {
+              <nav class="space-y-1" aria-label="Text channels">
+                <!-- Reuses the same channel row pattern for normal text channels. -->
+                @for (channel of textChannels(); track channel.name) {
                   <div class="group flex items-center rounded text-zinc-400 transition hover:bg-white/5 focus-within:bg-white/5 data-[active=true]:bg-zinc-700 data-[active=true]:text-white" [attr.data-active]="channel.name === selectedChannelName()">
                     <button class="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-left text-sm font-medium hover:text-white" [attr.aria-label]="'Open #' + channel.name" (click)="selectChannel(channel.name)">
                       <svg lucideHash class="size-4 shrink-0 text-zinc-500" aria-hidden="true"></svg>
@@ -207,116 +239,98 @@
                           <svg lucidePlus class="absolute -bottom-1 -right-1 size-2.5 rounded-full bg-zinc-700 text-white" aria-hidden="true"></svg>
                         </span>
                       </button>
-                      <button class="grid size-6 cursor-pointer place-items-center rounded text-zinc-400 hover:bg-white/10 hover:text-white" [attr.aria-label]="'Edit #' + channel.name" title="Edit channel">
+                      <button class="grid size-6 cursor-pointer place-items-center rounded text-zinc-400 hover:bg-white/10 hover:text-white" [attr.aria-label]="'Edit #' + channel.name" title="Edit channel" type="button" (click)="openEditChannelModal(channel.name, channelCategoryLabel('text')); $event.stopPropagation()">
                         <svg lucideSettings class="size-3.5" aria-hidden="true"></svg>
                       </button>
                     </div>
                   </div>
                 }
               </nav>
-            </div>
+            }
+          </div>
           }
 
+          @if (!channelCategoryDeleted('voice')) {
           <div class="mt-4">
             <div class="group mb-1 flex items-center justify-between px-1 text-xs font-semibold text-zinc-400">
-              <button class="flex cursor-pointer items-center gap-1 rounded py-1 text-left hover:text-zinc-200" aria-label="Collapse text channels">
-                <span>Text Channels</span>
-                <svg lucideChevronDown class="size-3.5" aria-hidden="true"></svg>
+              <button class="flex cursor-pointer items-center gap-1 rounded py-1 text-left hover:text-zinc-200" type="button" (click)="toggleVoiceChannelsCollapsed()" (contextmenu)="openCategoryContextMenu($event, 'voice')" [attr.aria-expanded]="!voiceChannelsCollapsed()" aria-label="Toggle voice channels">
+                <span>{{ channelCategoryLabel('voice') }}</span>
+                @if (voiceChannelsCollapsed()) {
+                  <svg lucideChevronRight class="size-3.5" aria-hidden="true"></svg>
+                } @else {
+                  <svg lucideChevronDown class="size-3.5" aria-hidden="true"></svg>
+                }
               </button>
-              <button class="grid size-6 cursor-pointer place-items-center rounded text-zinc-400 hover:bg-white/10 hover:text-white" aria-label="Create text channel" title="Create channel">
-                <svg lucidePlus class="size-4" aria-hidden="true"></svg>
-              </button>
-            </div>
-
-            <nav class="space-y-1" aria-label="Text channels">
-              <!-- Reuses the same channel row pattern for normal text channels. -->
-              @for (channel of textChannels(); track channel.name) {
-                <div class="group flex items-center rounded text-zinc-400 transition hover:bg-white/5 focus-within:bg-white/5 data-[active=true]:bg-zinc-700 data-[active=true]:text-white" [attr.data-active]="channel.name === selectedChannelName()">
-                  <button class="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-left text-sm font-medium hover:text-white" [attr.aria-label]="'Open #' + channel.name" (click)="selectChannel(channel.name)">
-                    <svg lucideHash class="size-4 shrink-0 text-zinc-500" aria-hidden="true"></svg>
-                    <span class="truncate">{{ channel.name }}</span>
-                  </button>
-                  <div class="mr-1 flex shrink-0 items-center gap-0.5 opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100">
-                    <button class="grid size-6 cursor-pointer place-items-center rounded text-zinc-400 hover:bg-white/10 hover:text-white" type="button" [attr.aria-label]="'Add people to #' + channel.name" title="Add people" (click)="openInviteModal(); $event.stopPropagation()">
-                      <span class="relative grid size-4 place-items-center">
-                        <svg lucideUsers class="size-3.5" aria-hidden="true"></svg>
-                        <svg lucidePlus class="absolute -bottom-1 -right-1 size-2.5 rounded-full bg-zinc-700 text-white" aria-hidden="true"></svg>
-                      </span>
-                    </button>
-                    <button class="grid size-6 cursor-pointer place-items-center rounded text-zinc-400 hover:bg-white/10 hover:text-white" [attr.aria-label]="'Edit #' + channel.name" title="Edit channel">
-                      <svg lucideSettings class="size-3.5" aria-hidden="true"></svg>
-                    </button>
-                  </div>
-                </div>
+              @if (currentUserCanManageChannels()) {
+                <button class="grid size-6 cursor-pointer place-items-center rounded text-zinc-400 hover:bg-white/10 hover:text-white" type="button" aria-label="Create voice channel" title="Create channel" (click)="openCreateChannelModal('voice')">
+                  <svg lucidePlus class="size-4" aria-hidden="true"></svg>
+                </button>
               }
-            </nav>
-          </div>
-
-          <div class="mt-4">
-            <div class="group mb-1 flex items-center justify-between px-1 text-xs font-semibold text-zinc-400">
-              <button class="flex cursor-pointer items-center gap-1 rounded py-1 text-left hover:text-zinc-200" aria-label="Collapse voice channels">
-                <span>Voice Channels</span>
-                <svg lucideChevronDown class="size-3.5" aria-hidden="true"></svg>
-              </button>
-              <button class="grid size-6 cursor-pointer place-items-center rounded text-zinc-400 hover:bg-white/10 hover:text-white" aria-label="Create voice channel" title="Create channel">
-                <svg lucidePlus class="size-4" aria-hidden="true"></svg>
-              </button>
             </div>
 
-            <nav class="space-y-1" aria-label="Voice channels">
-              <!-- Clicking a voice channel stores the connected voice state. -->
-              @for (voiceChannel of voiceChannels(); track voiceChannel) {
-                <div class="rounded-md transition" [ngClass]="connectedVoiceChannel() === voiceChannel ? 'bg-zinc-800' : ''">
-                  <button class="group flex w-full cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-left text-sm font-medium transition hover:bg-white/5 hover:text-white" [ngClass]="connectedVoiceChannel() === voiceChannel ? 'text-white' : 'text-zinc-400'" (click)="joinVoiceChannel(voiceChannel)">
-                    <svg lucideVolume2 class="size-4 shrink-0" [ngClass]="voiceChannelHasParticipants(voiceChannel) ? 'text-emerald-400' : 'text-zinc-500'" aria-hidden="true"></svg>
-                    <span class="min-w-0 flex-1 truncate">{{ voiceChannel }}</span>
-                    @if (connectedVoiceChannel() === voiceChannel) {
-                      <span class="flex shrink-0 items-center gap-1 text-zinc-300">
-                        <svg lucideMessageSquareText class="size-3.5" aria-hidden="true"></svg>
-                        <span class="relative grid size-4 place-items-center">
-                          <svg lucideUsers class="size-3.5" aria-hidden="true"></svg>
-                          <svg lucidePlus class="absolute -bottom-1 -right-1 size-2.5 rounded-full bg-zinc-800 text-white" aria-hidden="true"></svg>
+            @if (!voiceChannelsCollapsed()) {
+              <nav class="space-y-1" aria-label="Voice channels">
+                <!-- Clicking a voice channel stores the connected voice state. -->
+                @for (voiceChannel of voiceChannels(); track voiceChannel) {
+                  <div class="rounded-md transition" [ngClass]="connectedVoiceChannel() === voiceChannel ? 'bg-zinc-800' : ''">
+                    <button class="group flex w-full cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-left text-sm font-medium transition hover:bg-white/5 hover:text-white" [ngClass]="connectedVoiceChannel() === voiceChannel ? 'text-white' : 'text-zinc-400'" (click)="joinVoiceChannel(voiceChannel)">
+                      <svg lucideVolume2 class="size-4 shrink-0" [ngClass]="voiceChannelHasParticipants(voiceChannel) ? 'text-emerald-400' : 'text-zinc-500'" aria-hidden="true"></svg>
+                      <span class="min-w-0 flex-1 truncate">{{ voiceChannel }}</span>
+                      @if (connectedVoiceChannel() === voiceChannel || currentUserCanManageChannels()) {
+                        <span class="flex shrink-0 items-center gap-1 text-zinc-300 opacity-0 transition group-hover:opacity-100 group-focus:opacity-100" [class.opacity-100]="connectedVoiceChannel() === voiceChannel">
+                          @if (connectedVoiceChannel() === voiceChannel) {
+                          <svg lucideMessageSquareText class="size-3.5" aria-hidden="true"></svg>
+                          <span class="relative grid size-4 place-items-center">
+                            <svg lucideUsers class="size-3.5" aria-hidden="true"></svg>
+                            <svg lucidePlus class="absolute -bottom-1 -right-1 size-2.5 rounded-full bg-zinc-800 text-white" aria-hidden="true"></svg>
+                          </span>
+                          }
+                          @if (currentUserCanManageChannels()) {
+                            <span class="grid size-5 place-items-center rounded hover:bg-white/10" role="button" tabindex="0" [attr.aria-label]="'Edit ' + voiceChannel" title="Edit channel" (click)="openEditChannelModal(voiceChannel, channelCategoryLabel('voice'), 'voice'); $event.stopPropagation()">
+                              <svg lucideSettings class="size-3.5" aria-hidden="true"></svg>
+                            </span>
+                          }
                         </span>
-                        <svg lucideSettings class="size-3.5" aria-hidden="true"></svg>
-                      </span>
-                    }
-                  </button>
+                      }
+                    </button>
 
-                  @if (connectedVoiceChannel() === voiceChannel || voiceChannelHasParticipants(voiceChannel)) {
-                    <div class="ml-8 space-y-1 pb-1 pr-2">
-                      @if (connectedVoiceChannel() === voiceChannel) {
-                        <button class="flex w-full cursor-pointer items-center gap-1 rounded py-0.5 text-left text-[11px] font-semibold text-zinc-500 transition hover:text-zinc-300" aria-label="Set a channel status">
-                          <span class="truncate">Set a channel status</span>
-                          <svg lucidePencil class="size-3" aria-hidden="true"></svg>
-                        </button>
-                        <button class="invite-voice-row flex w-full cursor-pointer items-center gap-2 rounded py-1 text-left text-sm font-semibold text-zinc-500 transition hover:text-zinc-300" type="button" (click)="openInviteModal()" aria-label="Invite to Voice">
-                          <span class="invite-voice-progress shrink-0">
-                            <svg lucideUsers class="size-2.5" aria-hidden="true"></svg>
-                          </span>
-                          <span class="min-w-0 flex-1 truncate">Invite to Voice</span>
-                          <svg lucideChevronRight class="size-4 shrink-0" aria-hidden="true"></svg>
-                        </button>
-                      }
-                      @for (participant of voiceChannelParticipants(voiceChannel); track participant.id) {
-                        <div class="flex items-center gap-2 rounded py-1 text-sm font-semibold text-zinc-400">
-                          <span class="relative grid size-6 shrink-0 place-items-center rounded-full text-white shadow-sm shadow-black/20" [ngClass]="voiceParticipantAvatarClass(participant)">
-                            @if (participant.avatarDataUrl) {
-                              <img class="absolute inset-0 size-full rounded-full object-cover" [src]="participant.avatarDataUrl" [alt]="participant.name + ' avatar'" />
-                            } @else {
-                              <svg lucideGamepad2 class="size-3.5" aria-hidden="true"></svg>
-                            }
-                            <span class="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full border-2 border-zinc-950 bg-emerald-400"></span>
-                          </span>
-                          <span class="min-w-0 flex-1 truncate">{{ participant.name }}</span>
-                          <svg lucideMicOff class="size-3.5 shrink-0 text-zinc-500" aria-hidden="true"></svg>
-                        </div>
-                      }
-                    </div>
-                  }
-                </div>
-              }
-            </nav>
+                    @if (connectedVoiceChannel() === voiceChannel || voiceChannelHasParticipants(voiceChannel)) {
+                      <div class="ml-8 space-y-1 pb-1 pr-2">
+                        @if (connectedVoiceChannel() === voiceChannel) {
+                          <button class="flex w-full cursor-pointer items-center gap-1 rounded py-0.5 text-left text-[11px] font-semibold text-zinc-500 transition hover:text-zinc-300" aria-label="Set a channel status">
+                            <span class="truncate">Set a channel status</span>
+                            <svg lucidePencil class="size-3" aria-hidden="true"></svg>
+                          </button>
+                          <button class="invite-voice-row flex w-full cursor-pointer items-center gap-2 rounded py-1 text-left text-sm font-semibold text-zinc-500 transition hover:text-zinc-300" type="button" (click)="openInviteModal()" aria-label="Invite to Voice">
+                            <span class="invite-voice-progress shrink-0">
+                              <svg lucideUsers class="size-2.5" aria-hidden="true"></svg>
+                            </span>
+                            <span class="min-w-0 flex-1 truncate">Invite to Voice</span>
+                            <svg lucideChevronRight class="size-4 shrink-0" aria-hidden="true"></svg>
+                          </button>
+                        }
+                        @for (participant of voiceChannelParticipants(voiceChannel); track participant.id) {
+                          <div class="flex items-center gap-2 rounded py-1 text-sm font-semibold text-zinc-400">
+                            <span class="relative grid size-6 shrink-0 place-items-center rounded-full text-white shadow-sm shadow-black/20" [ngClass]="voiceParticipantAvatarClass(participant)">
+                              @if (participant.avatarDataUrl) {
+                                <img class="absolute inset-0 size-full rounded-full object-cover" [src]="participant.avatarDataUrl" [alt]="participant.name + ' avatar'" />
+                              } @else {
+                                <svg lucideGamepad2 class="size-3.5" aria-hidden="true"></svg>
+                              }
+                              <span class="absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full border-2 border-zinc-950 bg-emerald-400"></span>
+                            </span>
+                            <span class="min-w-0 flex-1 truncate">{{ participant.name }}</span>
+                            <svg lucideMicOff class="size-3.5 shrink-0 text-zinc-500" aria-hidden="true"></svg>
+                          </div>
+                        }
+                      </div>
+                    }
+                  </div>
+                }
+              </nav>
+            }
           </div>
+          }
         } @else if (mainView() === 'discover') {
           <nav class="space-y-2" aria-label="Discover navigation">
             <button class="flex h-10 w-full cursor-pointer items-center gap-3 rounded-md px-2 text-left text-sm font-bold transition hover:bg-white/5 hover:text-zinc-200" [ngClass]="discoveryView() === 'apps' ? 'bg-zinc-700 text-white' : 'text-zinc-400'" type="button" (click)="openDiscovery('apps')">
@@ -369,7 +383,11 @@
             @for (friend of onlineFriendRows(); track friend.id) {
               <button class="flex h-10 w-full cursor-pointer items-center gap-3 rounded-md px-2 text-left transition hover:bg-white/5 data-[active=true]:bg-zinc-700" [attr.data-active]="selectedDirectMessageUserId() === friend.id" (click)="openDirectMessage(friend.id)">
                 <span class="relative grid size-8 shrink-0 place-items-center rounded-full text-xs font-black text-zinc-950" [ngClass]="memberAvatarClass(friend)">
-                  {{ memberInitials(friend) }}
+                  @if (friend.avatarDataUrl; as avatarUrl) {
+                    <img class="absolute inset-0 size-full rounded-full object-cover" [src]="avatarUrl" [alt]="friend.name + ' avatar'" />
+                  } @else {
+                    {{ memberInitials(friend) }}
+                  }
                   <span class="absolute -bottom-0.5 -right-0.5 size-3 rounded-full border-2 border-zinc-950" [ngClass]="{
                     'bg-emerald-400': friend.status === 'online',
                     'bg-amber-400': friend.status === 'idle',
@@ -388,7 +406,11 @@
             @for (friend of offlineFriendRows(); track friend.id) {
               <button class="flex h-10 w-full cursor-pointer items-center gap-3 rounded-md px-2 text-left opacity-60 transition hover:bg-white/5 hover:opacity-100 data-[active=true]:bg-zinc-700 data-[active=true]:opacity-100" [attr.data-active]="selectedDirectMessageUserId() === friend.id" (click)="openDirectMessage(friend.id)">
                 <span class="relative grid size-8 shrink-0 place-items-center rounded-full text-xs font-black text-zinc-950 grayscale" [ngClass]="memberAvatarClass(friend)">
-                  {{ memberInitials(friend) }}
+                  @if (friend.avatarDataUrl; as avatarUrl) {
+                    <img class="absolute inset-0 size-full rounded-full object-cover" [src]="avatarUrl" [alt]="friend.name + ' avatar'" />
+                  } @else {
+                    {{ memberInitials(friend) }}
+                  }
                   <span class="absolute -bottom-0.5 -right-0.5 size-3 rounded-full border-2 border-zinc-950 bg-zinc-500"></span>
                 </span>
                 <span class="min-w-0 flex-1 truncate text-sm font-semibold text-zinc-400">{{ friend.name }}</span>
@@ -484,7 +506,11 @@
         } @else {
           @if (selectedDirectMessageUser(); as friend) {
             <button class="relative grid size-7 place-items-center rounded-full text-xs font-bold text-zinc-950" [ngClass]="memberAvatarClass(friend)" (click)="openProfile(friend.id)" [attr.aria-label]="'Open profile for ' + friend.name">
-              {{ memberInitials(friend) }}
+              @if (friend.avatarDataUrl; as avatarUrl) {
+                <img class="absolute inset-0 size-full rounded-full object-cover" [src]="avatarUrl" [alt]="friend.name + ' avatar'" />
+              } @else {
+                {{ memberInitials(friend) }}
+              }
             </button>
             <button class="min-w-0 truncate text-left text-sm font-semibold hover:underline" (click)="openProfile(friend.id)">{{ friend.name }}</button>
           }
@@ -597,6 +623,14 @@
 
       @if (mainView() === 'discover') {
         <app-discovery-page [view]="discoveryView()"></app-discovery-page>
+      } @else if (mainView() === 'events') {
+        <app-server-events-page
+          [serverId]="selectedServerId()"
+          [serverName]="selectedServer().name"
+          [canManageEvents]="currentUserCanManageChannels()"
+          (createEventOpened)="openCreateEventModal()"
+          (eventEdited)="openEditEventModal($event)"
+        ></app-server-events-page>
       } @else if (mainView() === 'friends') {
         <app-friends-page
           [filter]="friendFilter()"
@@ -631,12 +665,14 @@
           [profile]="profile"
           variant="floating"
           [isSelf]="false"
-          [currentUserIsOwner]="currentUserMember()?.isOwner === true"
+          [currentUserIsOwner]="currentServerMember()?.isOwner === true"
           [thoughtText]="profile.about"
           [removeFriendVisible]="canRemoveFriend(profile.id)"
           (friendRemoved)="removeFriend($event)"
           (directMessageOpened)="openDirectMessage($event)"
           (directMessageSubmitted)="sendProfileDirectMessage($event.memberId, $event.text)"
+          (roleAdded)="addAdminRole($event.memberId)"
+          (roleRemoved)="removeAdminRole($event.memberId)"
         ></app-profile-popover>
       }
     }
@@ -647,7 +683,7 @@
       @if (selectedProfileMember(); as profile) {
         @if (profilePopoverSource() === 'member-list' && memberListProfilePosition(); as position) {
           <div class="fixed inset-0 z-[70]" (pointerdown)="closeProfile()"></div>
-          <app-profile-popover class="fixed z-[80] block" [style.left.px]="position.left" [style.top.px]="position.top" [profile]="profile" variant="member-list" [isSelf]="selectedProfileMemberId() === currentUser()?.id" [currentUserIsOwner]="currentUserMember()?.isOwner === true" [thoughtText]="thoughtBubbleText()" [customThought]="selectedProfileMemberId() === currentUser()?.id ? hasCustomStatus() : false" [removeFriendVisible]="selectedProfileMemberId() !== currentUser()?.id && canRemoveFriend(profile.id)" (thoughtClicked)="openStatusModal()" (thoughtDeleted)="deleteCustomStatus()" (friendRemoved)="removeFriend($event)" (directMessageOpened)="openDirectMessage($event)" (directMessageSubmitted)="sendProfileDirectMessage($event.memberId, $event.text)"></app-profile-popover>
+          <app-profile-popover class="fixed z-[80] block" [style.left.px]="position.left" [style.top.px]="position.top" [profile]="profile" variant="member-list" [isSelf]="selectedProfileMemberId() === currentUser()?.id" [currentUserIsOwner]="currentServerMember()?.isOwner === true" [thoughtText]="thoughtBubbleText()" [customThought]="selectedProfileMemberId() === currentUser()?.id ? hasCustomStatus() : false" [removeFriendVisible]="selectedProfileMemberId() !== currentUser()?.id && canRemoveFriend(profile.id)" (thoughtClicked)="openStatusModal()" (thoughtDeleted)="deleteCustomStatus()" (friendRemoved)="removeFriend($event)" (directMessageOpened)="openDirectMessage($event)" (directMessageSubmitted)="sendProfileDirectMessage($event.memberId, $event.text)" (roleAdded)="addAdminRole($event.memberId)" (roleRemoved)="removeAdminRole($event.memberId)"></app-profile-popover>
         }
       }
 
@@ -657,8 +693,10 @@
           @for (member of onlineServerMembers(); track member.id) {
             <button class="flex w-full items-center gap-3 rounded px-2 py-2 text-left transition hover:bg-white/5 data-[active=true]:bg-zinc-700" [attr.data-active]="profilePopoverSource() === 'member-list' && selectedProfileMemberId() === member.id" (click)="openMemberListProfile($event, member.id)">
               <span class="relative grid size-9 place-items-center rounded-full text-xs font-bold text-white" [ngClass]="memberAvatarClass(member)">
-                @if (member.id === currentUser()?.id && currentUser()?.avatarDataUrl) {
-                  <img class="absolute inset-0 size-full rounded-full object-cover" [src]="currentUser()!.avatarDataUrl!" alt="Your avatar" />
+                @if (member.id === currentUser()?.id && currentUser()?.avatarDataUrl; as avatarUrl) {
+                  <img class="absolute inset-0 size-full rounded-full object-cover" [src]="avatarUrl" alt="Your avatar" />
+                } @else if (member.avatarDataUrl; as avatarUrl) {
+                  <img class="absolute inset-0 size-full rounded-full object-cover" [src]="avatarUrl" [alt]="member.name + ' avatar'" />
                 } @else {
                   {{ memberInitials(member) }}
                 }
@@ -685,8 +723,10 @@
           @for (member of offlineServerMembers(); track member.id) {
             <button class="flex w-full items-center gap-3 rounded px-2 py-2 text-left opacity-55 transition hover:bg-white/5 hover:opacity-100 data-[active=true]:bg-zinc-700 data-[active=true]:opacity-100" [attr.data-active]="profilePopoverSource() === 'member-list' && selectedProfileMemberId() === member.id" (click)="openMemberListProfile($event, member.id)">
               <span class="relative grid size-9 place-items-center rounded-full text-xs font-bold text-white grayscale" [ngClass]="memberAvatarClass(member)">
-                @if (member.id === currentUser()?.id && currentUser()?.avatarDataUrl) {
-                  <img class="absolute inset-0 size-full rounded-full object-cover" [src]="currentUser()!.avatarDataUrl!" alt="Your avatar" />
+                @if (member.id === currentUser()?.id && currentUser()?.avatarDataUrl; as avatarUrl) {
+                  <img class="absolute inset-0 size-full rounded-full object-cover" [src]="avatarUrl" alt="Your avatar" />
+                } @else if (member.avatarDataUrl; as avatarUrl) {
+                  <img class="absolute inset-0 size-full rounded-full object-cover" [src]="avatarUrl" [alt]="member.name + ' avatar'" />
                 } @else {
                   {{ memberInitials(member) }}
                 }
@@ -730,7 +770,13 @@
             </div>
 
             <div class="relative flex-1 px-4 pb-4 pt-14">
-              <button class="absolute -top-14 left-4 grid size-20 place-items-center rounded-full border-8 border-zinc-800 text-2xl font-black text-zinc-950 shadow-lg shadow-black/30" [ngClass]="memberAvatarClass(friend)" (click)="openMemberListProfile($event, friend.id)" [attr.aria-label]="'Open profile for ' + friend.name">{{ memberInitials(friend) }}</button>
+              <button class="absolute -top-14 left-4 grid size-20 place-items-center overflow-hidden rounded-full border-8 border-zinc-800 text-2xl font-black text-zinc-950 shadow-lg shadow-black/30" [ngClass]="memberAvatarClass(friend)" (click)="openMemberListProfile($event, friend.id)" [attr.aria-label]="'Open profile for ' + friend.name">
+                @if (friend.avatarDataUrl; as avatarUrl) {
+                  <img class="absolute inset-0 size-full object-cover" [src]="avatarUrl" [alt]="friend.name + ' avatar'" />
+                } @else {
+                  {{ memberInitials(friend) }}
+                }
+              </button>
               <button class="block text-left text-2xl font-black leading-7 text-white hover:underline" (click)="openMemberListProfile($event, friend.id)">{{ friend.name }}</button>
               <p class="mt-1 text-sm font-medium text-white">{{ friend.username }} <span class="ml-2 inline-grid size-4 place-items-center rounded-full bg-cyan-500 text-[10px] font-black text-zinc-950">#</span></p>
 
@@ -750,7 +796,13 @@
         <div class="space-y-1">
           @for (friend of friends(); track friend.id) {
             <button class="flex w-full items-center gap-3 rounded px-2 py-2 text-left transition hover:bg-white/5 data-[active=true]:bg-zinc-700" [attr.data-active]="profilePopoverSource() === 'member-list' && selectedProfileMemberId() === friend.id" (click)="openMemberListProfile($event, friend.id)">
-              <span class="grid size-9 place-items-center rounded-full text-xs font-bold text-white" [ngClass]="memberAvatarClass(friend)">{{ memberInitials(friend) }}</span>
+              <span class="relative grid size-9 place-items-center rounded-full text-xs font-bold text-white" [ngClass]="memberAvatarClass(friend)">
+                @if (friend.avatarDataUrl; as avatarUrl) {
+                  <img class="absolute inset-0 size-full rounded-full object-cover" [src]="avatarUrl" [alt]="friend.name + ' avatar'" />
+                } @else {
+                  {{ memberInitials(friend) }}
+                }
+              </span>
               <span class="min-w-0">
                 <span class="block truncate text-sm font-semibold text-zinc-300">{{ friend.name }}</span>
                 <span class="block truncate text-xs text-zinc-500">{{ friend.status }}</span>
@@ -781,9 +833,73 @@
 
   @if (createServerModalVisible()) {
     <app-create-server-modal
+      [mode]="serverModalMode()"
+      [initialName]="selectedServer().name"
+      [initialIconDataUrl]="selectedServer().iconDataUrl ?? null"
       (closed)="closeCreateServerModal()"
       (serverCreated)="createServer($event)"
+      (serverUpdated)="updateServer($event)"
     ></app-create-server-modal>
+  }
+  @if (createChannelModalVisible()) {
+    <app-create-channel-modal
+      [mode]="channelModalMode()"
+      [initialType]="createChannelInitialType()"
+      [sectionLabel]="createChannelSectionLabel()"
+      [initialName]="editingChannelName()"
+      (closed)="closeCreateChannelModal()"
+      (channelCreated)="createChannel($event)"
+      (channelUpdated)="renameChannel($event)"
+    ></app-create-channel-modal>
+  }
+  @if (createEventModalVisible()) {
+    <app-create-event-modal
+      [mode]="eventModalMode()"
+      [event]="editingEvent()"
+      [voiceChannels]="voiceChannels() ?? []"
+      (closed)="closeCreateEventModal()"
+      (eventCreated)="createEvent($event)"
+      (eventUpdated)="updateEvent($event)"
+    ></app-create-event-modal>
+  }
+  @if (editCategoryModalVisible()) {
+    <div class="modal-backdrop absolute inset-0 z-[160] grid cursor-pointer place-items-center overflow-y-auto bg-black/75 px-4 py-6" (click)="closeEditCategoryModal()">
+      <section class="w-full max-w-[500px] cursor-default rounded-xl border border-white/10 bg-zinc-800 p-7 shadow-2xl shadow-black/70" role="dialog" aria-modal="true" aria-label="Edit category" (click)="$event.stopPropagation()">
+        <header class="flex items-start justify-between gap-4">
+          <h2 class="text-2xl font-black text-white">Edit Category</h2>
+          <button class="grid size-9 cursor-pointer place-items-center rounded text-zinc-400 transition hover:bg-white/10 hover:text-white" type="button" (click)="closeEditCategoryModal()" aria-label="Close edit category modal">
+            <svg lucideX class="size-6" aria-hidden="true"></svg>
+          </button>
+        </header>
+
+        <label class="mt-7 block text-sm font-black text-zinc-100" for="category-name">Category Name</label>
+        <input id="category-name" class="mt-3 h-12 w-full rounded-lg border border-indigo-500 bg-zinc-900 px-4 text-base font-medium text-zinc-100 outline-none ring-1 ring-indigo-500/60 placeholder:text-zinc-500" [value]="categoryNameDraft()" (input)="updateCategoryNameDraft($event)" (keydown.enter)="saveCategoryName()" placeholder="Category name" autofocus />
+
+        <footer class="mt-8 grid grid-cols-2 gap-3">
+          <button class="h-12 cursor-pointer rounded-lg bg-zinc-700/70 text-base font-bold text-white transition hover:bg-zinc-700" type="button" (click)="closeEditCategoryModal()">Cancel</button>
+          <button class="h-12 cursor-pointer rounded-lg bg-indigo-500 text-base font-bold text-white transition hover:bg-indigo-600 disabled:cursor-not-allowed disabled:bg-indigo-500/60 disabled:text-zinc-400" type="button" [disabled]="!categoryNameDraft().trim()" (click)="saveCategoryName()">Save Changes</button>
+        </footer>
+      </section>
+    </div>
+  }
+  @if (deleteCategoryModalVisible() && selectedCategoryKind(); as categoryKind) {
+    <div class="modal-backdrop absolute inset-0 z-[160] grid cursor-pointer place-items-center overflow-y-auto bg-black/80 px-4 py-6" (click)="closeDeleteCategoryModal()">
+      <section class="w-full max-w-[500px] cursor-default rounded-xl border border-white/10 bg-zinc-800 p-7 shadow-2xl shadow-black/70" role="dialog" aria-modal="true" aria-label="Delete category" (click)="$event.stopPropagation()">
+        <header class="flex items-start justify-between gap-4">
+          <h2 class="text-2xl font-black text-white">Delete Category</h2>
+          <button class="grid size-9 cursor-pointer place-items-center rounded text-zinc-400 transition hover:bg-white/10 hover:text-white" type="button" (click)="closeDeleteCategoryModal()" aria-label="Close delete category modal">
+            <svg lucideX class="size-6" aria-hidden="true"></svg>
+          </button>
+        </header>
+
+        <p class="mt-4 text-base font-medium leading-6 text-zinc-400">Are you sure you want to delete {{ channelCategoryLabel(categoryKind) }}? This cannot be undone.</p>
+
+        <footer class="mt-8 grid grid-cols-2 gap-3">
+          <button class="h-12 cursor-pointer rounded-lg bg-zinc-700/70 text-base font-bold text-white transition hover:bg-zinc-700" type="button" (click)="closeDeleteCategoryModal()">Cancel</button>
+          <button class="h-12 cursor-pointer rounded-lg bg-rose-600 text-base font-bold text-white transition hover:bg-rose-500" type="button" (click)="deleteSelectedCategory()">Delete Category</button>
+        </footer>
+      </section>
+    </div>
   }
   @if (statusModalVisible()) {
     <app-status-modal

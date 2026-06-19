@@ -3,4 +3,5 @@ export interface ChannelItem {
   serverId: string;
   name: string;
   description: string;
+  categoryId?: number | null;
 }

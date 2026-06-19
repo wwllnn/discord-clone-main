@@ -1,5 +1,5 @@
 import { NgClass } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, input, output, signal } from '@angular/core';
 import {
   LucideCamera,
   LucideChevronRight,
@@ -12,8 +12,10 @@ import {
   LucideX,
 } from '@lucide/angular';
 import { ServerTemplateId } from '../../data/server-templates';
+import { resizeImageToDataUrl } from '../../utils/image-data-url';
 
 type CreateServerStep = 'template' | 'audience' | 'customize';
+type CreateServerMode = 'create' | 'edit';
 
 export type CreateServerRequest = {
   name: string;
@@ -39,17 +41,27 @@ export type CreateServerRequest = {
   styles: [':host { display: contents; }'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class CreateServerModal {
+export class CreateServerModal implements OnInit {
+  readonly mode = input<CreateServerMode>('create');
   readonly defaultName = input("will's server");
+  readonly initialName = input('');
+  readonly initialIconDataUrl = input<string | null>(null);
 
   readonly closed = output();
   readonly serverCreated = output<CreateServerRequest>();
+  readonly serverUpdated = output<Omit<CreateServerRequest, 'templateId'>>();
 
   readonly step = signal<CreateServerStep>('template');
   readonly templateId = signal<ServerTemplateId>('create-my-own');
-  readonly serverName = signal(this.defaultName());
+  readonly serverName = signal('');
   readonly iconDataUrl = signal<string | null>(null);
   readonly canCreateServer = computed(() => this.serverName().trim().length > 0);
+
+  ngOnInit() {
+    this.serverName.set(this.mode() === 'edit' ? this.initialName() : this.defaultName());
+    this.iconDataUrl.set(this.mode() === 'edit' ? this.initialIconDataUrl() : null);
+    this.step.set(this.mode() === 'edit' ? 'customize' : 'template');
+  }
 
   openAudienceStep(templateId: ServerTemplateId) {
     this.templateId.set(templateId);
@@ -61,6 +73,11 @@ export class CreateServerModal {
   }
 
   backStep() {
+    if (this.mode() === 'edit') {
+      this.closed.emit();
+      return;
+    }
+
     if (this.step() === 'customize') {
       this.step.set('audience');
       return;
@@ -87,17 +104,21 @@ export class CreateServerModal {
       return;
     }
 
-    const reader = new FileReader();
-    reader.addEventListener('load', () => {
-      if (typeof reader.result === 'string') {
-        this.iconDataUrl.set(reader.result);
-      }
+    void resizeImageToDataUrl(file).then((dataUrl) => {
+      this.iconDataUrl.set(dataUrl);
     });
-    reader.readAsDataURL(file);
   }
 
   createServer() {
     if (!this.canCreateServer()) {
+      return;
+    }
+
+    if (this.mode() === 'edit') {
+      this.serverUpdated.emit({
+        name: this.serverName(),
+        iconDataUrl: this.iconDataUrl(),
+      });
       return;
     }
 
@@ -107,4 +128,5 @@ export class CreateServerModal {
       templateId: this.templateId(),
     });
   }
+
 }

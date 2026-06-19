@@ -10,10 +10,11 @@
 using System;
 using System.Reflection;
 
+[assembly: Microsoft.Extensions.Configuration.UserSecrets.UserSecretsIdAttribute("discord-clone-api-local-secrets")]
 [assembly: System.Reflection.AssemblyCompanyAttribute("DiscordClone.Api")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+e0ae054d59a3f48a82a8e38e19e3b80ecd56df15")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+fbe8022b4d90f54c62ef65adf8648cc756bdc6d8")]
 [assembly: System.Reflection.AssemblyProductAttribute("DiscordClone.Api")]
 [assembly: System.Reflection.AssemblyTitleAttribute("DiscordClone.Api")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

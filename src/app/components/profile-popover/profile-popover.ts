@@ -1,14 +1,20 @@
 import { NgClass } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, HostListener, input, output, signal, viewChild } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, computed, effect, ElementRef, HostListener, input, output, signal, viewChild } from '@angular/core';
 import { LucideCamera, LucideChevronRight, LucideCrown, LucideEllipsis, LucideGamepad2, LucideGift, LucideImage, LucidePencil, LucidePlus, LucideSmile, LucideTrash2, LucideUserCheck, LucideUsers, LucideX } from '@lucide/angular';
 import { MemberItem } from '../../models/member.model';
 import { DisplayPresence, presenceDotClass, presenceIcon, presenceLabel, presenceOptions, UserPresence } from '../../models/presence.model';
+import { resizeImageToDataUrl } from '../../utils/image-data-url';
 
 type ProfilePopoverVariant = 'footer' | 'member-list' | 'floating';
 export type ProfileDirectMessageSubmit = {
   memberId: string;
   text: string;
 };
+export type ProfileRoleAddRequest = {
+  memberId: string;
+  roleName: 'Admin';
+};
+export type ProfileRoleRemoveRequest = ProfileRoleAddRequest;
 
 @Component({
   selector: 'app-profile-popover',
@@ -37,10 +43,14 @@ export class ProfilePopover {
   readonly friendRemoved = output<string>();
   readonly directMessageOpened = output<string>();
   readonly directMessageSubmitted = output<ProfileDirectMessageSubmit>();
+  readonly roleAdded = output<ProfileRoleAddRequest>();
+  readonly roleRemoved = output<ProfileRoleRemoveRequest>();
 
   readonly presenceOptions = presenceOptions;
   readonly avatarMenuOpen = signal(false);
   readonly friendActionsMenuOpen = signal(false);
+  readonly roleMenuOpen = signal(false);
+  readonly displayAvatarDataUrl = computed(() => this.avatarDataUrl() ?? this.profile().avatarDataUrl ?? null);
   private readonly fileInputRef = viewChild<ElementRef<HTMLInputElement>>('fileInput');
   private readonly directMessageInputRef = viewChild<ElementRef<HTMLInputElement>>('profileDirectMessageInput');
   private focusedProfileId: string | null = null;
@@ -55,7 +65,7 @@ export class ProfilePopover {
       }
 
       this.focusedProfileId = profile.id;
-      setTimeout(() => input.focus(), 0);
+      afterNextRender(() => input.focus());
     });
   }
 
@@ -68,6 +78,7 @@ export class ProfilePopover {
   closeMenus() {
     this.avatarMenuOpen.set(false);
     this.friendActionsMenuOpen.set(false);
+    this.roleMenuOpen.set(false);
   }
 
   triggerFileInput(event: MouseEvent) {
@@ -78,7 +89,7 @@ export class ProfilePopover {
   async handleFileSelect(event: Event) {
     const file = (event.target as HTMLInputElement).files?.[0];
     if (!file) return;
-    const dataUrl = await this.resizeImage(file, 256, 256);
+    const dataUrl = await resizeImageToDataUrl(file);
     this.avatarMenuOpen.set(false);
     this.avatarUploaded.emit(dataUrl);
   }
@@ -100,6 +111,32 @@ export class ProfilePopover {
     this.friendRemoved.emit(this.profile().id);
   }
 
+  toggleRoleMenu(event: MouseEvent) {
+    event.stopPropagation();
+    this.roleMenuOpen.update((open) => !open);
+  }
+
+  addAdminRole(event: MouseEvent) {
+    event.stopPropagation();
+    this.roleMenuOpen.set(false);
+    this.roleAdded.emit({
+      memberId: this.profile().id,
+      roleName: 'Admin',
+    });
+  }
+
+  removeAdminRole(event: MouseEvent) {
+    event.stopPropagation();
+    this.roleRemoved.emit({
+      memberId: this.profile().id,
+      roleName: 'Admin',
+    });
+  }
+
+  hasAdminRole() {
+    return this.profile().role === 'Admin';
+  }
+
   handleDirectMessageKeydown(event: KeyboardEvent, input: HTMLInputElement) {
     if (event.key !== 'Enter' || event.shiftKey) {
       return;
@@ -117,23 +154,6 @@ export class ProfilePopover {
       text,
     });
     input.value = '';
-  }
-
-  private resizeImage(file: File, maxW: number, maxH: number): Promise<string> {
-    return new Promise((resolve) => {
-      const img = new Image();
-      const url = URL.createObjectURL(file);
-      img.onload = () => {
-        URL.revokeObjectURL(url);
-        const scale = Math.min(maxW / img.width, maxH / img.height, 1);
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.round(img.width * scale);
-        canvas.height = Math.round(img.height * scale);
-        canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL('image/jpeg', 0.85));
-      };
-      img.src = url;
-    });
   }
 
   readonly displayName = computed(() => {

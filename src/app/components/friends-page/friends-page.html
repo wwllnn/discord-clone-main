@@ -44,7 +44,11 @@
               @for (friend of visibleFriends(); track friend.id) {
                 <button class="group flex h-16 w-full cursor-pointer items-center gap-3 border-b border-transparent text-left transition hover:bg-white/5" (click)="openDirectMessage(friend.id)">
                   <span class="relative grid size-9 shrink-0 place-items-center rounded-full text-xs font-black text-zinc-950" [ngClass]="memberAvatarClass(friend)">
-                    {{ memberInitials(friend) }}
+                    @if (friend.avatarDataUrl; as avatarUrl) {
+                      <img class="absolute inset-0 size-full rounded-full object-cover" [src]="avatarUrl" [alt]="friend.name + ' avatar'" />
+                    } @else {
+                      {{ memberInitials(friend) }}
+                    }
                     <span class="absolute -bottom-0.5 -right-0.5 size-3 rounded-full border-2 border-zinc-900" [ngClass]="{
                       'bg-emerald-400': friend.status === 'online',
                       'bg-amber-400': friend.status === 'idle',

@@ -13,4 +13,5 @@ export interface MemberItem {
   mutualServers: number;
   mutualFriends: number;
   isOwner?: boolean;
+  avatarDataUrl?: string | null;
 }

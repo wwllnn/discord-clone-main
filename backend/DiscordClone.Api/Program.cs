@@ -31,6 +31,7 @@ builder.Services
     .AddIdentityCookies();
 
 builder.Services.AddAuthorization();
+builder.Services.AddHttpClient();
 builder.Services.AddSignalR()
     .AddJsonProtocol(options =>
     {
@@ -197,6 +198,8 @@ app.MapPatch("/api/auth/avatar",
 app.MapFriendEndpoints();
 app.MapServerEndpoints();
 app.MapMessageEndpoints();
+app.MapGifEndpoints();
+app.MapServerEventEndpoints();
 
 app.Run();
 

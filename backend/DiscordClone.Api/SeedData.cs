@@ -13,6 +13,16 @@ static class SeedData
         new() { Id = "local-community", Name = "Local Community", SortOrder = 6 }
     ];
 
+    public static readonly ChannelCategory[] ChannelCategories =
+        Servers
+            .SelectMany(server => new[]
+            {
+                new ChannelCategory { ServerId = server.Id, Name = "Information", Kind = "information", SortOrder = 1 },
+                new ChannelCategory { ServerId = server.Id, Name = "Text Channels", Kind = "text", SortOrder = 2 },
+                new ChannelCategory { ServerId = server.Id, Name = "Voice Channels", Kind = "voice", SortOrder = 3 }
+            })
+            .ToArray();
+
     public static readonly TextChannel[] TextChannels =
     [
         new() { ServerId = "gaming", Name = "general", Description = "Main conversation for Gaming.", SortOrder = 1 },

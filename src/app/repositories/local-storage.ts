@@ -24,7 +24,15 @@ export function saveToLocalStorage<T>(key: string, value: T) {
     return;
   }
 
-  globalThis.localStorage.setItem(key, JSON.stringify(value));
+  try {
+    const serializedValue = JSON.stringify(value);
+    globalThis.localStorage.removeItem(key);
+    globalThis.localStorage.setItem(key, serializedValue);
+  } catch {
+    // Browser storage is a small convenience cache. If it fills up, clear this
+    // key and let the app reload fresh data from the API instead of crashing.
+    globalThis.localStorage.removeItem(key);
+  }
 }
 
 function hasLocalStorage() {

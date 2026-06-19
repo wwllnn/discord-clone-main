@@ -22,7 +22,7 @@ type DropPosition = 'before' | 'after';
 export class ServerRail {
   // Inputs are data passed down from the parent app component.
   readonly servers = input.required<Server[]>();
-  readonly mainView = input.required<'server' | 'friends' | 'dm' | 'discover'>();
+  readonly mainView = input.required<'server' | 'friends' | 'dm' | 'discover' | 'events'>();
   readonly selectedServerId = input.required<string>();
   readonly createServerModalVisible = input(false);
   readonly downloadModalVisible = input(false);

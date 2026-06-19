@@ -126,6 +126,10 @@ export class Auth {
     this.login('maya@example.com', 'password');
   }
 
+  loginDemoSam() {
+    this.login('sam@example.com', 'password');
+  }
+
   updateAvatar(avatarDataUrl: string | null) {
     this.http
       .patch<AuthUser>(

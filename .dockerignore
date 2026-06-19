@@ -1,0 +1,11 @@
+.git
+.angular
+.vscode
+node_modules
+dist
+coverage
+backend/**/bin
+backend/**/obj
+**/.DS_Store
+Dockerfile
+README.md

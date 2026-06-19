@@ -89,13 +89,13 @@
             </label>
           } @else {
             <label class="block">
-              <span class="text-sm font-black text-zinc-100">Location</span>
+              <span class="text-sm font-black text-zinc-100">Location <span class="text-rose-300">*</span></span>
               <input class="mt-2 h-11 w-full rounded-lg border border-white/10 bg-zinc-900 px-3 text-sm font-semibold text-zinc-100 outline-none placeholder:text-zinc-500 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/60" [value]="physicalLocation()" (input)="updateSignal($event, physicalLocation.set)" placeholder="Coffee shop, campus library, room 204..." />
             </label>
           }
 
           <label class="block">
-            <span class="text-sm font-black text-zinc-100">Event Title</span>
+            <span class="text-sm font-black text-zinc-100">Event Title <span class="text-rose-300">*</span></span>
             <div class="mt-2 flex h-12 items-center gap-3 rounded-lg border border-white/10 bg-zinc-900 px-4 focus-within:border-indigo-500 focus-within:ring-1 focus-within:ring-indigo-500/60">
               <svg lucideCalendarDays class="size-5 shrink-0 text-zinc-300" aria-hidden="true"></svg>
               <input class="min-w-0 flex-1 bg-transparent text-base font-medium text-zinc-100 outline-none placeholder:text-zinc-500" [value]="title()" (input)="updateSignal($event, title.set)" placeholder="Game night, study session, art critique..." autofocus />

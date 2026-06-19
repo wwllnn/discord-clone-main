@@ -7,12 +7,21 @@ using System.Security.Claims;
 
 var builder = WebApplication.CreateBuilder(args);
 
+var localAngularOrigins = new[] { "http://localhost:4200", "http://127.0.0.1:4200" };
+var configuredCorsOrigins = (builder.Configuration["CORS_ALLOWED_ORIGINS"] ?? string.Empty)
+    .Split([',', ';', ' '], StringSplitOptions.RemoveEmptyEntries)
+    .Select(origin => origin.Trim().TrimEnd('/'));
+var allowedCorsOrigins = localAngularOrigins
+    .Concat(configuredCorsOrigins)
+    .Distinct(StringComparer.OrdinalIgnoreCase)
+    .ToArray();
+
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AngularDev", policy =>
     {
         policy
-            .WithOrigins("http://localhost:4200", "http://127.0.0.1:4200")
+            .WithOrigins(allowedCorsOrigins)
             .AllowAnyHeader()
             .AllowAnyMethod()
             .AllowCredentials();
@@ -40,6 +49,12 @@ builder.Services.AddSignalR()
 
 builder.Services.ConfigureApplicationCookie(options =>
 {
+    if (!builder.Environment.IsDevelopment())
+    {
+        options.Cookie.SameSite = SameSiteMode.None;
+        options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+    }
+
     options.Events.OnRedirectToLogin = context =>
     {
         context.Response.StatusCode = StatusCodes.Status401Unauthorized;
@@ -69,9 +84,16 @@ builder.Services
 
 var app = builder.Build();
 
+if (!app.Environment.IsDevelopment())
+{
+    app.UseDefaultFiles();
+    app.UseStaticFiles();
+}
+
 app.UseCors("AngularDev");
 app.UseAuthentication();
 app.UseAuthorization();
+app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 app.MapHub<ChatHub>("/hubs/chat");
 await DatabaseSeeder.SeedAsync(app.Services);
 
@@ -200,6 +222,11 @@ app.MapServerEndpoints();
 app.MapMessageEndpoints();
 app.MapGifEndpoints();
 app.MapServerEventEndpoints();
+
+if (!app.Environment.IsDevelopment())
+{
+    app.MapFallbackToFile("index.html");
+}
 
 app.Run();
 

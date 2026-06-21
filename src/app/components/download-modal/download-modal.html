@@ -1,5 +1,5 @@
-<div class="absolute inset-0 z-50 grid cursor-pointer place-items-center overflow-y-auto bg-black/70 px-4 py-6" (click)="closed.emit()">
-  <section class="w-full max-w-[480px] cursor-default rounded-xl border border-white/10 bg-zinc-800 p-5 shadow-2xl shadow-black/60" role="dialog" aria-modal="true" aria-label="Download App" (click)="$event.stopPropagation()">
+<div class="modal-backdrop absolute inset-0 z-50 grid cursor-pointer place-items-center overflow-y-auto bg-black/70 px-4 py-6" animate.leave="modal-backdrop-out" (click)="closed.emit()">
+  <section class="modal-panel w-full max-w-[480px] cursor-default rounded-xl border border-white/10 bg-zinc-800 p-5 shadow-2xl shadow-black/60" role="dialog" aria-modal="true" aria-label="Download App" (click)="$event.stopPropagation()">
     <header class="mb-6 flex items-center justify-between gap-4">
       <h2 class="text-xl font-bold">Download App</h2>
       <button class="grid size-9 cursor-pointer place-items-center rounded text-zinc-400 transition hover:bg-white/10 hover:text-white" (click)="closed.emit()" aria-label="Close download menu">

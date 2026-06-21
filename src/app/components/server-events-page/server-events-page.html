@@ -160,6 +160,7 @@
 
 @if (createEventModalVisible()) {
   <app-create-event-modal
+    animate.leave="modal-host-out"
     [mode]="eventModalMode()"
     [event]="editingEvent()"
     [voiceChannels]="voiceChannels()"

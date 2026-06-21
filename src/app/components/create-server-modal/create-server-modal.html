@@ -1,4 +1,4 @@
-<div class="modal-backdrop absolute inset-0 z-50 grid cursor-pointer place-items-center overflow-y-auto bg-black/75 px-4 py-6" (click)="closed.emit()">
+<div class="modal-backdrop absolute inset-0 z-50 grid cursor-pointer place-items-center overflow-y-auto bg-black/75 px-4 py-6" animate.leave="modal-backdrop-out" (click)="closed.emit()">
   <section class="create-server-modal-panel flex w-full max-w-[444px] cursor-default flex-col overflow-hidden rounded-xl border border-white/10 bg-zinc-800 shadow-2xl shadow-black/70" [ngClass]="{
     'h-[560px] max-h-[calc(100dvh-48px)]': step() === 'template',
     'h-[356px] max-h-[calc(100dvh-48px)]': step() === 'audience',

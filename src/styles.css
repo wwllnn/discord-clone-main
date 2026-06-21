@@ -64,3 +64,218 @@ button:disabled,
 [aria-disabled="true"] {
   cursor: not-allowed;
 }
+
+.modal-backdrop {
+  animation: modal-backdrop-in 220ms ease-out both;
+}
+
+.modal-backdrop-out {
+  animation: modal-backdrop-out 180ms ease-in both;
+}
+
+.modal-host-out {
+  animation: modal-host-out 180ms linear both;
+}
+
+.modal-host-out .modal-backdrop {
+  animation: modal-backdrop-out 180ms ease-in both;
+}
+
+.modal-backdrop-out .modal-panel,
+.modal-backdrop-out .create-server-modal-panel,
+.modal-host-out .modal-panel,
+.modal-host-out .create-server-modal-panel {
+  animation: modal-panel-out 180ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+.modal-panel,
+.create-server-modal-panel {
+  animation: modal-panel-in 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  transition:
+    height 260ms cubic-bezier(0.16, 1, 0.3, 1),
+    max-height 260ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 260ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 220ms ease-out;
+  transform-origin: center center;
+  will-change: height, transform, opacity;
+}
+
+.create-server-step {
+  animation: modal-step-in 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.invite-voice-row {
+  max-height: 32px;
+  overflow: hidden;
+  animation: invite-voice-row-out 180ms ease 10s both;
+}
+
+.invite-voice-progress {
+  --invite-progress-angle: 0deg;
+  --invite-progress-color: var(--color-zinc-500);
+  --invite-progress-track: var(--color-zinc-700);
+
+  position: relative;
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border-radius: 999px;
+  color: var(--color-zinc-400);
+  padding: 5px;
+  background: conic-gradient(
+    from 0deg,
+    var(--invite-progress-track) 0deg,
+    var(--invite-progress-track) var(--invite-progress-angle),
+    var(--invite-progress-color) var(--invite-progress-angle),
+    var(--invite-progress-color) 360deg
+  );
+  animation: invite-voice-progress 9s linear both;
+}
+
+.invite-voice-progress::before {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border-radius: inherit;
+  background: var(--color-zinc-800);
+}
+
+.invite-voice-progress > svg {
+  position: relative;
+  z-index: 1;
+}
+
+@property --invite-progress-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes modal-backdrop-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modal-panel-in {
+  from {
+    opacity: 0;
+    transform: scale(0.88) translateY(14px);
+  }
+
+  70% {
+    opacity: 1;
+    transform: scale(1.015) translateY(0);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes modal-host-out {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modal-backdrop-out {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes modal-panel-out {
+  from {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(0.92) translateY(10px);
+  }
+}
+
+@keyframes modal-step-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes invite-voice-progress {
+  from {
+    --invite-progress-angle: 0deg;
+  }
+
+  to {
+    --invite-progress-angle: 360deg;
+  }
+}
+
+@keyframes invite-voice-row-out {
+  from {
+    max-height: 32px;
+    opacity: 1;
+    padding-top: 0.25rem;
+    padding-bottom: 0.25rem;
+  }
+
+  to {
+    max-height: 0;
+    opacity: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    pointer-events: none;
+  }
+}
+
+.invite-btn-inner {
+  display: flex;
+  flex-direction: column;
+  transition: transform 280ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.invite-btn-inner.flipped {
+  transform: translateY(-50%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal-backdrop,
+  .modal-panel,
+  .create-server-modal-panel,
+  .create-server-step,
+  .invite-voice-row,
+  .invite-voice-progress {
+    animation: none;
+  }
+
+  .modal-panel,
+  .create-server-modal-panel {
+    transition: none;
+  }
+
+  .invite-btn-inner {
+    transition: none !important;
+  }
+}

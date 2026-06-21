@@ -461,6 +461,7 @@
 
   @if (inviteModalVisible()) {
     <app-invite-modal
+      animate.leave="modal-host-out"
       [serverName]="selectedServer().name"
       [channelName]="selectedChannelName()"
       [searchTerm]="inviteSearchTerm()"
@@ -477,6 +478,7 @@
 
   @if (createServerModalVisible()) {
     <app-create-server-modal
+      animate.leave="modal-host-out"
       [mode]="serverModalMode()"
       [initialName]="selectedServer().name"
       [initialIconDataUrl]="selectedServer().iconDataUrl ?? null"
@@ -487,6 +489,7 @@
   }
   @if (statusModalVisible()) {
     <app-status-modal
+      animate.leave="modal-host-out"
       [statusDraft]="statusDraft()"
       [statusPreviewText]="statusPreviewText()"
       [thoughtBubblePrompt]="thoughtBubblePrompt()"
@@ -501,10 +504,11 @@
   }
 
   @if (downloadModalVisible()) {
-    <app-download-modal (closed)="closeDownloadModal()"></app-download-modal>
+    <app-download-modal animate.leave="modal-host-out" (closed)="closeDownloadModal()"></app-download-modal>
   }
 
   <app-remove-friend-modal
+    animate.leave="modal-host-out"
     [friend]="removeFriendCandidate()"
     (closed)="closeRemoveFriendModal()"
     (confirmed)="confirmRemoveFriend()"

@@ -115,7 +115,6 @@ type ServerModalMode = 'create' | 'edit';
     UserFooter,
   ],
   templateUrl: './app.html',
-  styleUrl: './app.css'
 })
 export class App {
   // Services hold shared app logic and data access.

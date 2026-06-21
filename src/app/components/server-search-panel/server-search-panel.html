@@ -1,0 +1,96 @@
+<section class="absolute inset-0 z-10 flex min-h-0 flex-col overflow-hidden border-l border-zinc-800 bg-zinc-800">
+  <div class="flex items-center justify-between px-5 py-4">
+    <h2 class="text-xl font-black text-white">{{ search.loading() ? 'Searching...' : search.resultCountLabel() }}</h2>
+    <div class="flex items-center gap-2">
+      <button class="flex h-10 cursor-default items-center gap-2 rounded-lg bg-white/5 px-4 text-sm font-black text-zinc-100" type="button">
+        <svg lucideSlidersHorizontal class="size-4" aria-hidden="true"></svg>
+        <span>Filters</span>
+        @if (search.filterCount() > 0) {
+          <span>({{ search.filterCount() }})</span>
+        }
+      </button>
+      <div class="relative">
+        <button class="flex h-10 cursor-pointer items-center gap-2 rounded-lg bg-white/5 px-4 text-sm font-black text-zinc-100 transition hover:bg-white/10" type="button" (click)="search.toggleSort()" [attr.aria-expanded]="search.sortOpen()" aria-haspopup="menu">
+          <svg lucideArrowUpDown class="size-4" aria-hidden="true"></svg>
+          <span>{{ search.sortLabel() }}</span>
+        </button>
+        @if (search.sortOpen()) {
+          <div class="absolute right-0 top-12 z-30 w-44 overflow-hidden rounded-md border border-zinc-700 bg-zinc-900 py-1 shadow-2xl shadow-black/40" role="menu">
+            <button class="flex w-full cursor-pointer items-center justify-between px-3 py-2 text-left text-sm font-bold text-zinc-100 transition hover:bg-zinc-800" type="button" role="menuitem" (click)="search.selectSort('desc')">
+              <span>Newest first</span>
+              @if (search.sortDirection() === 'desc') {
+                <span class="text-xs font-black uppercase tracking-wide text-indigo-300">On</span>
+              }
+            </button>
+            <button class="flex w-full cursor-pointer items-center justify-between px-3 py-2 text-left text-sm font-bold text-zinc-100 transition hover:bg-zinc-800" type="button" role="menuitem" (click)="search.selectSort('asc')">
+              <span>Oldest first</span>
+              @if (search.sortDirection() === 'asc') {
+                <span class="text-xs font-black uppercase tracking-wide text-indigo-300">On</span>
+              }
+            </button>
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+
+  <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-5">
+    @if (search.error()) {
+      <div class="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm font-semibold text-red-200">{{ search.error() }}</div>
+    } @else if (search.loading()) {
+      <div class="py-16 text-center text-sm font-bold text-zinc-400">Searching messages...</div>
+    } @else {
+      @for (group of search.resultGroups(); track group.channelName) {
+        <section class="mb-7">
+          <h3 class="mb-3 flex items-center gap-2 text-xl font-black text-white">
+            <span class="text-3xl leading-none text-zinc-300">#</span>
+            <span>{{ group.channelName }}</span>
+          </h3>
+
+          <div class="space-y-3">
+            @for (message of group.messages; track message.id) {
+              <article class="rounded-lg border border-white/10 bg-white/[0.035] p-4">
+                <div class="flex gap-3">
+                  <div class="relative grid size-11 shrink-0 place-items-center overflow-hidden rounded-full text-xs font-black text-white" [ngClass]="authorAvatarClass(message.authorId)">
+                    @if (message.authorAvatarDataUrl; as avatarUrl) {
+                      <img class="absolute inset-0 size-full object-cover" [src]="avatarUrl" alt="Profile avatar" />
+                    } @else {
+                      {{ authorInitials(message.authorId) }}
+                    }
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                      <span class="font-black text-zinc-100">{{ authorName(message.authorId) }}</span>
+                      <time class="text-sm font-semibold text-zinc-400">{{ message.time }}</time>
+                    </div>
+
+                    @if (search.gifPreview(message.text); as gif) {
+                      <a class="mt-2 block w-full max-w-[370px] overflow-hidden rounded-lg border border-white/10 bg-zinc-950" [href]="gif.gifUrl" target="_blank" rel="noreferrer">
+                        <img class="max-h-[240px] w-full object-cover" [src]="gif.gifUrl" [alt]="gif.title" />
+                      </a>
+                    } @else {
+                      <p class="mt-1 whitespace-pre-wrap text-lg leading-6 text-zinc-200">
+                        @for (part of search.highlightedParts(message.text); track $index) {
+                          @if (part.match) {
+                            <mark class="rounded bg-amber-600/70 px-0.5 font-medium text-white">{{ part.text }}</mark>
+                          } @else {
+                            <span>{{ part.text }}</span>
+                          }
+                        }
+                      </p>
+                    }
+                  </div>
+                </div>
+              </article>
+            }
+          </div>
+        </section>
+      } @empty {
+        <div class="py-16 text-center">
+          <p class="text-lg font-black text-white">No results found</p>
+          <p class="mt-2 text-sm font-semibold text-zinc-400">Try another term or use an in: channel filter.</p>
+        </div>
+      }
+    }
+  </div>
+</section>

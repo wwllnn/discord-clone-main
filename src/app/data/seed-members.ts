@@ -1,5 +1,48 @@
 import { MemberItem } from '../models/member.model';
 
+const schoolClubDemoMembers: MemberItem[] = [
+  ['nora-bennett', 'Nora Bennett', 'norab', 'Student Council', 'online'],
+  ['eli-martin', 'Eli Martin', 'elimartin', 'Member', 'idle'],
+  ['zoe-carter', 'Zoe Carter', 'zoecarter', 'Member', 'online'],
+  ['leo-wright', 'Leo Wright', 'leowright', 'Treasurer', 'offline'],
+  ['mia-cooper', 'Mia Cooper', 'miacooper', 'Member', 'online'],
+  ['owen-price', 'Owen Price', 'owenprice', 'Member', 'idle'],
+  ['ava-reed', 'Ava Reed', 'avareed', 'Events', 'online'],
+  ['noah-bell', 'Noah Bell', 'noahbell', 'Member', 'offline'],
+  ['lily-hughes', 'Lily Hughes', 'lilyh', 'Member', 'online'],
+  ['ethan-gray', 'Ethan Gray', 'ethangray', 'Member', 'idle'],
+  ['sophia-green', 'Sophia Green', 'sophiag', 'Volunteer', 'online'],
+  ['mason-hill', 'Mason Hill', 'masonhill', 'Member', 'offline'],
+  ['isla-brooks', 'Isla Brooks', 'islab', 'Member', 'online'],
+  ['logan-foster', 'Logan Foster', 'loganf', 'Member', 'idle'],
+  ['emma-ward', 'Emma Ward', 'emmaward', 'Secretary', 'online'],
+  ['lucas-ross', 'Lucas Ross', 'lucasr', 'Member', 'offline'],
+  ['grace-peterson', 'Grace Peterson', 'gracep', 'Member', 'online'],
+  ['henry-bailey', 'Henry Bailey', 'henryb', 'Member', 'idle'],
+  ['chloe-rivera', 'Chloe Rivera', 'chloer', 'Member', 'online'],
+  ['jack-morris', 'Jack Morris', 'jackm', 'Member', 'offline'],
+  ['ella-murphy', 'Ella Murphy', 'ellam', 'Member', 'online'],
+  ['ben-watson', 'Ben Watson', 'benw', 'Member', 'idle'],
+  ['ruby-sanders', 'Ruby Sanders', 'rubys', 'Member', 'online'],
+  ['caleb-cole', 'Caleb Cole', 'calebc', 'Member', 'offline'],
+  ['hannah-powell', 'Hannah Powell', 'hannahp', 'Member', 'online'],
+  ['wyatt-long', 'Wyatt Long', 'wyattl', 'Member', 'idle'],
+  ['victoria-jenkins', 'Victoria Jenkins', 'vjenkins', 'Member', 'online'],
+  ['aaron-perry', 'Aaron Perry', 'aaronp', 'Member', 'offline'],
+  ['claire-bryant', 'Claire Bryant', 'claireb', 'Member', 'online'],
+  ['isaac-evans', 'Isaac Evans', 'isaace', 'Member', 'idle'],
+].map(([id, name, username, role, status], index) => ({
+  id,
+  name,
+  username,
+  role,
+  status: status as MemberItem['status'],
+  about: 'School Club demo member for testing search and member suggestions.',
+  memberSince: 'May 2026',
+  mutualServers: 1,
+  mutualFriends: 0,
+}));
+
 // These members drive the member list, friends list, and profile popovers.
 export const seedMembers: MemberItem[] = [
   {
@@ -146,4 +189,5 @@ export const seedMembers: MemberItem[] = [
     mutualServers: 2,
     mutualFriends: 2,
   },
+  ...schoolClubDemoMembers,
 ];

@@ -1,0 +1,107 @@
+<div class="relative hidden lg:block">
+  @if (search.open()) {
+    <button class="fixed inset-0 z-40 cursor-default" type="button" (click)="search.closeDropdown()" aria-label="Close server search"></button>
+  }
+  <label class="relative z-50 flex h-8 w-60 items-center gap-1.5 rounded-md border border-white/10 bg-zinc-950 px-2 text-xs text-zinc-500 focus-within:border-indigo-500 focus-within:ring-1 focus-within:ring-indigo-500/50">
+    <span class="sr-only">Search</span>
+    <input #serverSearchInput class="w-full bg-transparent text-zinc-200 outline-none placeholder:text-zinc-500" [value]="search.term()" (focus)="search.openDropdown()" (input)="updateSearch($event)" (keydown)="handleKeydown($event)" [placeholder]="'Search ' + serverName()" />
+    @if (search.term()) {
+      <button class="grid size-5 cursor-pointer place-items-center rounded text-zinc-500 hover:bg-white/10 hover:text-zinc-200" type="button" (click)="search.clear()" aria-label="Clear search">
+        <svg lucideX class="size-3.5" aria-hidden="true"></svg>
+      </button>
+    } @else {
+      <svg lucideSearch class="size-4 shrink-0" aria-hidden="true"></svg>
+    }
+  </label>
+
+  @if (search.open()) {
+    <section class="absolute right-0 top-10 z-50 w-[382px] overflow-hidden rounded-lg border border-white/10 bg-zinc-800 text-sm shadow-2xl shadow-black/50" role="listbox" [attr.aria-label]="'Search ' + serverName()">
+      @if (search.activeFromFilterText() !== null) {
+        <div class="px-3 py-2 text-xs font-black text-zinc-400">From User</div>
+        <div class="px-1.5 pb-2">
+          @for (member of userSuggestions(); track member.id) {
+            <button class="flex h-10 w-full cursor-pointer items-center gap-3 rounded-md px-2.5 text-left transition hover:bg-white/5" type="button" role="option" (click)="selectAuthor(member)">
+              <span class="grid size-8 shrink-0 place-items-center rounded-full text-xs font-black text-white" [ngClass]="memberAvatarClass(member)">
+                @if (member.avatarDataUrl; as avatarUrl) {
+                  <img class="size-full rounded-full object-cover" [src]="avatarUrl" [alt]="member.name + ' avatar'" />
+                } @else {
+                  {{ memberInitials(member) }}
+                }
+              </span>
+              <span class="flex min-w-0 flex-1 items-baseline gap-1.5">
+                <span class="shrink-0 font-bold text-zinc-100">{{ member.name }}</span>
+                <span class="truncate font-semibold text-zinc-400">{{ member.username }}</span>
+              </span>
+            </button>
+          } @empty {
+            <div class="px-3 py-5 text-sm font-semibold text-zinc-400">No matching members.</div>
+          }
+        </div>
+      } @else if (search.activeInFilterText() !== null) {
+        <div class="px-3 py-2 text-xs font-black text-zinc-400">In Channel</div>
+        <div class="px-1.5 pb-2">
+          @for (channel of channelSuggestions(); track channel.name) {
+            <button class="flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-left transition hover:bg-white/5" type="button" role="option" (click)="search.selectChannel(channel, serverSearchInput)">
+              <span class="text-xl leading-none text-zinc-400">#</span>
+              <span class="truncate font-bold text-zinc-100">{{ channel.name }}</span>
+            </button>
+          } @empty {
+            <div class="px-3 py-5 text-sm font-semibold text-zinc-400">No matching channels.</div>
+          }
+        </div>
+      } @else {
+        <div class="px-3 pb-1.5 pt-3 text-xs font-black text-zinc-400">Filters</div>
+        <div class="px-1.5 pb-2">
+          @for (filter of filters; track filter.title) {
+            <button class="flex h-12 w-full items-center gap-2.5 rounded-md px-2.5 text-left transition enabled:cursor-pointer enabled:hover:bg-white/5 disabled:cursor-default disabled:opacity-60" type="button" role="option" [disabled]="!filter.insert" (click)="search.insertFilter(filter.insert, serverSearchInput)">
+              <span class="grid size-7 shrink-0 place-items-center text-zinc-400">
+                @switch (filter.icon) {
+                  @case ('user') {
+                    <svg lucideUser class="size-5" aria-hidden="true"></svg>
+                  }
+                  @case ('hash') {
+                    <svg lucideHash class="size-6" aria-hidden="true"></svg>
+                  }
+                  @case ('paperclip') {
+                    <svg lucidePaperclip class="size-5" aria-hidden="true"></svg>
+                  }
+                  @case ('at') {
+                    <svg lucideAtSign class="size-5" aria-hidden="true"></svg>
+                  }
+                  @case ('sliders') {
+                    <svg lucideSlidersHorizontal class="size-5" aria-hidden="true"></svg>
+                  }
+                }
+              </span>
+              <span class="min-w-0 flex-1">
+                <span class="block truncate font-bold text-zinc-100">{{ filter.title }}</span>
+                <span class="block truncate text-xs font-semibold text-zinc-400">{{ filter.hint }}</span>
+              </span>
+            </button>
+          }
+        </div>
+        <div class="border-t border-white/10 px-3 py-2.5">
+          <div class="mb-2 flex items-center justify-between text-xs font-black text-zinc-400">
+            <span>History</span>
+            <button class="grid size-6 cursor-pointer place-items-center rounded text-zinc-400 transition hover:bg-white/10 hover:text-zinc-100" type="button" (click)="search.clearHistory()" aria-label="Clear search history">
+              <svg lucideTrash2 class="size-4" aria-hidden="true"></svg>
+            </button>
+          </div>
+          @for (term of search.history(); track term) {
+            <button class="flex h-9 w-full cursor-pointer items-center gap-3 rounded-md px-1 text-left transition hover:bg-white/5" type="button" (click)="selectHistory(term)">
+              <svg lucideSearch class="size-5 shrink-0 text-zinc-400" aria-hidden="true"></svg>
+              @if (search.historyChannel(term); as channelName) {
+                <span class="shrink-0 rounded bg-zinc-700 px-1.5 py-0.5 font-black text-white">in: # {{ channelName }}</span>
+              }
+              @if (search.historyText(term); as searchText) {
+                <span class="truncate font-bold text-zinc-100">{{ searchText }}</span>
+              }
+            </button>
+          } @empty {
+            <div class="px-1 py-2 text-xs font-semibold text-zinc-500">No recent searches.</div>
+          }
+        </div>
+      }
+    </section>
+  }
+</div>

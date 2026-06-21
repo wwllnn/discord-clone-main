@@ -2,11 +2,12 @@ import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core'
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpClient } from '@angular/common/http';
 import { AuthUser } from '../models/auth.model';
-import { DirectConversationMessages, DirectMessage } from '../models/message.model';
+import { DirectConversationMessages, DirectConversationSummary, DirectMessage } from '../models/message.model';
 import { DirectMessageRepository } from '../repositories/direct-message.repository';
 import { apiBaseUrl } from './api-url';
 import { ChatHubService } from './chat-hub';
 import { Auth } from './auth';
+import { Member } from './member';
 
 @Injectable({
   providedIn: 'root',
@@ -17,9 +18,11 @@ export class DirectMessageService {
   private readonly http = inject(HttpClient);
   private readonly chatHub = inject(ChatHubService);
   private readonly auth = inject(Auth);
+  private readonly memberService = inject(Member);
   private readonly destroyRef = inject(DestroyRef);
   private readonly messageState = signal<DirectMessage[]>(this.repository.loadMessages());
   private readonly conversationIdByUserId = signal<Record<string, number>>({});
+  private readonly latestMessageIdByUserId = signal<Record<string, number>>({});
   private readonly unreadCountByUserId = signal<Record<string, number>>({});
   private readonly latestUnreadUserId = signal<string | null>(null);
   private nextMessageId = this.nextId(this.messageState());
@@ -35,6 +38,27 @@ export class DirectMessageService {
     return Object.values(this.unreadCountByUserId()).reduce((total, count) => total + count, 0);
   });
   readonly latestUnreadDirectMessageUserId = this.latestUnreadUserId.asReadonly();
+  readonly directMessageUserIds = computed(() => {
+    const userIds = new Set(Object.keys(this.conversationIdByUserId()));
+    const latestMessageIds = this.latestMessageIdByUserId();
+
+    for (const message of this.messageState()) {
+      if (!message.mine) {
+        userIds.add(message.authorId);
+      }
+    }
+
+    for (const userId of Object.keys(latestMessageIds)) {
+      userIds.add(userId);
+    }
+
+    const latestUnreadUserId = this.latestUnreadUserId();
+    if (latestUnreadUserId) {
+      userIds.add(latestUnreadUserId);
+    }
+
+    return [...userIds];
+  });
 
   // Property-level subscription with automatic cleanup
   private subscription = this.chatHub.directMessage$
@@ -48,6 +72,8 @@ export class DirectMessageService {
         this.saveConversationIdForUser(message.authorId, message.conversationId);
       }
 
+      this.cacheMessageAuthor(message);
+      this.saveLatestMessageIdFromMessage(message);
       this.upsertMessage({ ...message, mine: fromCurrentUser });
 
       if (!fromCurrentUser && message.conversationId !== this.currentConversationId) {
@@ -74,6 +100,13 @@ export class DirectMessageService {
     return this.messagesForUser(otherUserId).length;
   }
 
+  latestMessageIdForUser(otherUserId: string) {
+    return Math.max(
+      this.latestMessageIdByUserId()[otherUserId] ?? 0,
+      ...this.messagesForUser(otherUserId).map((message) => message.id),
+    );
+  }
+
   unreadCountForUser(otherUserId: string) {
     return this.unreadCountByUserId()[otherUserId] ?? 0;
   }
@@ -95,6 +128,25 @@ export class DirectMessageService {
       this.chatHub.leaveConversation(this.currentConversationId);
       this.currentConversationId = null;
     }
+  }
+
+  loadConversationSummaries() {
+    this.http
+      .get<DirectConversationSummary[]>(`${this.apiBaseUrl}/api/direct-conversations`, { withCredentials: true })
+      .subscribe({
+        next: (summaries) => {
+          const latestMessageIds: Record<string, number> = {};
+
+          for (const summary of summaries) {
+            this.cacheConversationSummary(summary);
+            this.saveConversationIdForUser(summary.otherUserId, summary.conversationId);
+            latestMessageIds[summary.otherUserId] = summary.latestMessageId;
+          }
+
+          this.latestMessageIdByUserId.set(latestMessageIds);
+        },
+        error: () => undefined,
+      });
   }
 
   addMessage(otherUserId: string | null, text: string, author: AuthUser) {
@@ -124,7 +176,9 @@ export class DirectMessageService {
         { withCredentials: true },
       )
       .subscribe({
-        next: (savedMessage) => {
+      next: (savedMessage) => {
+          this.cacheMessageAuthor(savedMessage);
+          this.saveLatestMessageIdForUser(otherUserId, savedMessage.id);
           this.saveConversationIdForUser(otherUserId, savedMessage.conversationId);
           this.replaceTemporaryMessage(message.id, savedMessage);
         },
@@ -148,7 +202,9 @@ export class DirectMessageService {
         { withCredentials: true },
       )
       .subscribe({
-        next: (message) => {
+      next: (message) => {
+          this.cacheMessageAuthor(message);
+          this.saveLatestMessageIdFromMessage(message);
           this.upsertMessage(message);
         },
         error: () => undefined,
@@ -165,6 +221,8 @@ export class DirectMessageService {
 
     this.http.get<DirectConversationMessages>(`${this.apiBaseUrl}/api/direct-conversations/with/${otherUserId}/messages?take=${this.pageSize}`, { withCredentials: true }).subscribe({
       next: (response) => {
+        this.cacheMessageAuthors(response.messages);
+        this.saveLatestMessageIdsFromMessages(otherUserId, response.messages);
         this.saveConversationIdForUser(otherUserId, response.conversationId);
         this.replaceConversationMessages(response.conversationId, response.messages);
         this.nextMessageId = this.nextId(this.messageState());
@@ -202,6 +260,8 @@ export class DirectMessageService {
 
     this.http.get<DirectConversationMessages>(url, { withCredentials: true }).subscribe({
       next: (response) => {
+        this.cacheMessageAuthors(response.messages);
+        this.saveLatestMessageIdsFromMessages(otherUserId, response.messages);
         this.saveConversationIdForUser(otherUserId, response.conversationId);
         this.mergeMessages(response.messages);
         this.updateFullyLoadedState(otherUserId, response.messages.length);
@@ -217,6 +277,60 @@ export class DirectMessageService {
 
   private nextId(messages: DirectMessage[]) {
     return Math.max(0, ...messages.map((message) => message.id)) + 1;
+  }
+
+  private cacheMessageAuthors(messages: DirectMessage[]) {
+    for (const message of messages) {
+      this.cacheMessageAuthor(message);
+    }
+  }
+
+  private cacheConversationSummary(summary: DirectConversationSummary) {
+    this.memberService.upsertMemberFromDirectMessage({
+      id: summary.otherUserId,
+      name: summary.otherName,
+      username: summary.otherUsername,
+      avatarDataUrl: summary.otherAvatarDataUrl,
+    });
+  }
+
+  private cacheMessageAuthor(message: DirectMessage) {
+    if (!message.authorName && !message.authorUsername && !message.authorAvatarDataUrl) {
+      return;
+    }
+
+    this.memberService.upsertMemberFromDirectMessage({
+      id: message.authorId,
+      name: message.authorName,
+      username: message.authorUsername,
+      avatarDataUrl: message.authorAvatarDataUrl,
+    });
+  }
+
+  private saveLatestMessageIdsFromMessages(otherUserId: string, messages: DirectMessage[]) {
+    const latestMessageId = Math.max(0, ...messages.map((message) => message.id));
+
+    if (latestMessageId > 0) {
+      this.saveLatestMessageIdForUser(otherUserId, latestMessageId);
+    }
+  }
+
+  private saveLatestMessageIdFromMessage(message: DirectMessage) {
+    const currentUserId = this.auth.currentUser()?.id;
+    const otherUserId = message.authorId === currentUserId
+      ? Object.entries(this.conversationIdByUserId()).find(([, conversationId]) => conversationId === message.conversationId)?.[0]
+      : message.authorId;
+
+    if (otherUserId) {
+      this.saveLatestMessageIdForUser(otherUserId, message.id);
+    }
+  }
+
+  private saveLatestMessageIdForUser(otherUserId: string, messageId: number) {
+    this.latestMessageIdByUserId.update((latestMessageIds) => ({
+      ...latestMessageIds,
+      [otherUserId]: Math.max(latestMessageIds[otherUserId] ?? 0, messageId),
+    }));
   }
 
   private formatMessageTime(date: Date) {

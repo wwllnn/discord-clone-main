@@ -1,0 +1,57 @@
+<div class="flex h-full flex-col bg-zinc-800">
+  <div class="relative h-30 bg-teal-950">
+    <div class="absolute right-3 top-3 flex gap-2">
+      @if (removable()) {
+        <div class="relative">
+          <button class="grid size-8 cursor-pointer place-items-center rounded-full bg-zinc-900/80 text-zinc-300 transition hover:bg-zinc-900 hover:text-white" type="button" (click)="removeMenuToggled.emit(friend().id)" aria-label="Friend actions" aria-haspopup="menu" [attr.aria-expanded]="removeMenuOpen()">
+            <svg lucideUserCheck class="size-4" aria-hidden="true"></svg>
+          </button>
+          @if (removeMenuOpen()) {
+            <button class="absolute right-[calc(100%+8px)] top-0 z-20 h-12 w-56 cursor-pointer rounded-lg border border-white/10 bg-zinc-700 px-5 text-left text-sm font-bold text-white shadow-2xl shadow-black/70 transition hover:bg-zinc-600" type="button" role="menuitem" (click)="friendRemoved.emit(friend().id)">
+              Remove Friend
+            </button>
+          }
+        </div>
+      } @else if (requestPending()) {
+        <button class="grid size-8 cursor-default place-items-center rounded-full bg-zinc-900/55 text-zinc-400" type="button" disabled aria-label="Friend request sent">
+          <svg lucideUserRoundCog class="size-4" aria-hidden="true"></svg>
+        </button>
+      } @else {
+        <button class="grid size-8 cursor-pointer place-items-center rounded-full bg-zinc-900/80 text-zinc-300 transition hover:bg-zinc-900 hover:text-white" type="button" (click)="friendRequested.emit(friend().username)" aria-label="Add friend">
+          <svg lucideUserPlus class="size-4" aria-hidden="true"></svg>
+        </button>
+      }
+
+      <button class="grid size-8 cursor-pointer place-items-center rounded-full bg-zinc-900/80 text-zinc-300 transition hover:bg-zinc-900 hover:text-white" type="button" aria-label="More profile actions">
+        <svg lucideEllipsis class="size-4" aria-hidden="true"></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="relative flex-1 px-4 pb-4 pt-14">
+    <button class="absolute -top-14 left-4 grid size-20 place-items-center overflow-hidden rounded-full border-8 border-zinc-800 text-2xl font-black text-zinc-950 shadow-lg shadow-black/30" [ngClass]="memberAvatarClass(friend())" (click)="openProfile($event)" [attr.aria-label]="'Open profile for ' + friend().name">
+      @if (friend().avatarDataUrl; as avatarUrl) {
+        <img class="absolute inset-0 size-full object-cover" [src]="avatarUrl" [alt]="friend().name + ' avatar'" />
+      } @else {
+        {{ memberInitials(friend()) }}
+      }
+    </button>
+
+    <button class="block text-left text-2xl font-black leading-7 text-white hover:underline" type="button" (click)="openProfile($event)">
+      {{ friend().name }}
+    </button>
+    <p class="mt-1 text-sm font-medium text-white">
+      {{ friend().username }}
+      <span class="ml-2 inline-grid size-4 place-items-center rounded-full bg-cyan-500 text-[10px] font-black text-zinc-950">#</span>
+    </p>
+
+    <section class="mt-5 rounded-lg bg-zinc-700/60 p-4">
+      <h3 class="text-xs font-black text-white">Member Since</h3>
+      <p class="mt-2 text-sm font-semibold text-zinc-100">{{ friend().memberSince }}</p>
+    </section>
+  </div>
+
+  <footer class="border-t border-zinc-700 p-4 text-center">
+    <button class="cursor-pointer text-sm font-bold text-white hover:underline" type="button">View Full Profile</button>
+  </footer>
+</div>

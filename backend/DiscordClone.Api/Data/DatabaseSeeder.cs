@@ -104,14 +104,24 @@ public static class DatabaseSeeder
             channel.CategoryId = CategoryIdForKind(db, channel.ServerId, "voice");
         }
 
-        if (!db.Members.Any())
+        foreach (var seedMember in SeedData.Members)
         {
-            db.Members.AddRange(SeedData.Members);
+            if (!db.Members.Any(member => member.Id == seedMember.Id))
+            {
+                db.Members.Add(seedMember);
+            }
         }
 
-        if (!db.ServerMembers.Any())
+        foreach (var seedServerMember in SeedData.ServerMembers)
         {
-            db.ServerMembers.AddRange(SeedData.ServerMembers);
+            var alreadyExists = db.ServerMembers.Any(member =>
+                member.ServerId == seedServerMember.ServerId &&
+                member.UserId == seedServerMember.UserId);
+
+            if (!alreadyExists)
+            {
+                db.ServerMembers.Add(seedServerMember);
+            }
         }
 
         await EnsureSeedServerRoles(db);
@@ -159,7 +169,59 @@ public static class DatabaseSeeder
                 password: "password");
         }
 
+        await RemoveAccidentalFriendships(db, "will-harper", ["willyn", "william"]);
+        await RemoveAccidentalFriendshipsByUsernames(db, "william1212", ["willyn", "william"]);
         await EnsureSeedDirectMessages(db);
+    }
+
+    private static async Task RemoveAccidentalFriendships(AppDbContext db, string seedUserId, string[] otherUserIds)
+    {
+        var friendships = await db.Friendships
+            .Where(friendship =>
+                (friendship.UserAId == seedUserId && otherUserIds.Contains(friendship.UserBId)) ||
+                (otherUserIds.Contains(friendship.UserAId) && friendship.UserBId == seedUserId))
+            .ToListAsync();
+
+        if (friendships.Count == 0)
+        {
+            return;
+        }
+
+        db.Friendships.RemoveRange(friendships);
+        await db.SaveChangesAsync();
+    }
+
+    private static async Task RemoveAccidentalFriendshipsByUsernames(AppDbContext db, string seedUsername, string[] otherUsernames)
+    {
+        var seedUserIds = await db.Users
+            .Where(user => user.UserName == seedUsername || user.DisplayName == seedUsername || user.DisplayName == "will")
+            .Select(user => user.Id)
+            .ToArrayAsync();
+        var otherUserIds = await db.Users
+            .Where(user =>
+                (user.UserName != null && otherUsernames.Contains(user.UserName)) ||
+                otherUsernames.Contains(user.DisplayName))
+            .Select(user => user.Id)
+            .ToArrayAsync();
+
+        if (seedUserIds.Length == 0 || otherUserIds.Length == 0)
+        {
+            return;
+        }
+
+        var friendships = await db.Friendships
+            .Where(friendship =>
+                (seedUserIds.Contains(friendship.UserAId) && otherUserIds.Contains(friendship.UserBId)) ||
+                (otherUserIds.Contains(friendship.UserAId) && seedUserIds.Contains(friendship.UserBId)))
+            .ToListAsync();
+
+        if (friendships.Count == 0)
+        {
+            return;
+        }
+
+        db.Friendships.RemoveRange(friendships);
+        await db.SaveChangesAsync();
     }
 
     private static int? CategoryIdForTextChannel(AppDbContext db, string serverId, string channelName)
@@ -218,6 +280,18 @@ public static class DatabaseSeeder
                         RoleId = role.Id
                     });
                 }
+            }
+
+            var willLowerRoleAssignments = db.ServerMemberRoles
+                .Where(memberRole =>
+                    memberRole.ServerId == server.Id &&
+                    memberRole.UserId == "will-harper" &&
+                    memberRole.RoleId != ownerRole.Id)
+                .ToList();
+
+            if (willLowerRoleAssignments.Count > 0)
+            {
+                db.ServerMemberRoles.RemoveRange(willLowerRoleAssignments);
             }
         }
 

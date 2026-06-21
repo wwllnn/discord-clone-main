@@ -10,6 +10,30 @@ public static class MessageEndpoints
 {
     public static IEndpointRouteBuilder MapMessageEndpoints(this IEndpointRouteBuilder app)
     {
+        app.MapGet("/api/servers/{serverId}/messages/search",
+            async (AppDbContext db, ClaimsPrincipal user, string serverId, string? query, string? channelName, string? authorId, int? take) =>
+            {
+                var userId = user.FindFirstValue(ClaimTypes.NameIdentifier);
+
+                if (userId is null)
+                {
+                    return Results.Unauthorized();
+                }
+
+                var isMember = await db.ServerMembers.AnyAsync(member =>
+                    member.ServerId == serverId &&
+                    member.UserId == userId);
+
+                if (!isMember)
+                {
+                    return Results.Forbid();
+                }
+
+                var results = await SearchChannelMessages(db, serverId, query, channelName, authorId, take);
+                return Results.Ok(results);
+            })
+            .RequireAuthorization();
+
         app.MapGet("/api/servers/{serverId}/channels/{channelName}/messages",
             async (AppDbContext db, string serverId, string channelName, int? beforeId, int? take) =>
             {
@@ -95,6 +119,69 @@ public static class MessageEndpoints
             })
             .RequireAuthorization();
 
+        app.MapGet("/api/direct-conversations",
+            async (AppDbContext db, ClaimsPrincipal user) =>
+            {
+                var currentUserId = user.FindFirstValue(ClaimTypes.NameIdentifier);
+
+                if (currentUserId is null)
+                {
+                    return Results.Unauthorized();
+                }
+
+                var conversationIds = await db.DirectConversationParticipants
+                    .Where(participant => participant.UserId == currentUserId)
+                    .Select(participant => participant.ConversationId)
+                    .ToArrayAsync();
+
+                if (conversationIds.Length == 0)
+                {
+                    return Results.Ok(Array.Empty<DirectConversationSummaryResponse>());
+                }
+
+                var latestMessages = await db.DirectMessages
+                    .Where(message => conversationIds.Contains(message.ConversationId))
+                    .GroupBy(message => message.ConversationId)
+                    .Select(group => new
+                    {
+                        ConversationId = group.Key,
+                        LatestMessageId = group.Max(message => message.Id)
+                    })
+                    .ToListAsync();
+
+                var latestMessageIdByConversation = latestMessages.ToDictionary(message => message.ConversationId, message => message.LatestMessageId);
+                var activeConversationIds = latestMessageIdByConversation.Keys.ToArray();
+                var otherParticipants = await db.DirectConversationParticipants
+                    .Where(participant =>
+                        activeConversationIds.Contains(participant.ConversationId) &&
+                        participant.UserId != currentUserId)
+                    .ToListAsync();
+                var otherUserIds = otherParticipants.Select(participant => participant.UserId).Distinct().ToArray();
+                var userById = await db.Users
+                    .Where(user => otherUserIds.Contains(user.Id))
+                    .Select(user => new DirectMessageAuthor(user.Id, user.DisplayName, user.UserName ?? user.Id, user.AvatarDataUrl))
+                    .ToDictionaryAsync(author => author.Id);
+
+                var summaries = otherParticipants
+                    .Where(participant => userById.ContainsKey(participant.UserId))
+                    .Select(participant =>
+                    {
+                        var otherUser = userById[participant.UserId];
+                        return new DirectConversationSummaryResponse(
+                            participant.ConversationId,
+                            otherUser.Id,
+                            otherUser.Name,
+                            otherUser.Username,
+                            otherUser.AvatarDataUrl,
+                            latestMessageIdByConversation[participant.ConversationId]);
+                    })
+                    .OrderByDescending(summary => summary.LatestMessageId)
+                    .ToArray();
+
+                return Results.Ok(summaries);
+            })
+            .RequireAuthorization();
+
         app.MapGet("/api/direct-conversations/with/{otherUserId}/messages",
             async (AppDbContext db, ClaimsPrincipal user, string otherUserId, int? beforeId, int? take) =>
             {
@@ -103,6 +190,11 @@ public static class MessageEndpoints
                 if (currentUserId is null)
                 {
                     return Results.Unauthorized();
+                }
+
+                if (!await db.Users.AnyAsync(user => user.Id == otherUserId))
+                {
+                    return Results.NotFound();
                 }
 
                 var conversation = await GetOrCreateDirectConversation(db, currentUserId, otherUserId);
@@ -124,6 +216,11 @@ public static class MessageEndpoints
                 if (authorId is null || string.IsNullOrWhiteSpace(request.Text))
                 {
                     return Results.Unauthorized();
+                }
+
+                if (!await db.Users.AnyAsync(user => user.Id == otherUserId))
+                {
+                    return Results.NotFound();
                 }
 
                 var conversation = await GetOrCreateDirectConversation(db, authorId, otherUserId);
@@ -278,6 +375,51 @@ public static class MessageEndpoints
             .ToList();
     }
 
+    private static async Task<List<ChannelMessageResponse>> SearchChannelMessages(
+        AppDbContext db,
+        string serverId,
+        string? queryText,
+        string? channelName,
+        string? authorId,
+        int? take)
+    {
+        var pageSize = NormalizePageSize(take);
+        var trimmedQuery = queryText?.Trim();
+        var normalizedChannelName = channelName?.Trim();
+        var query = db.ChannelMessages.Where(message => message.ServerId == serverId);
+
+        if (!string.IsNullOrWhiteSpace(normalizedChannelName))
+        {
+            query = query.Where(message => message.ChannelName == normalizedChannelName);
+        }
+
+        if (!string.IsNullOrWhiteSpace(authorId))
+        {
+            query = query.Where(message => message.AuthorId == authorId);
+        }
+
+        if (!string.IsNullOrWhiteSpace(trimmedQuery))
+        {
+            var loweredQuery = trimmedQuery.ToLower();
+            query = query.Where(message => message.Text.ToLower().Contains(loweredQuery));
+        }
+
+        var messages = await query
+            .OrderByDescending(message => message.Id)
+            .Take(pageSize)
+            .ToListAsync();
+
+        var reactionsByMessageId = await ChannelReactionsByMessageId(db, messages.Select(message => message.Id).ToArray());
+        var authorIds = messages.Select(message => message.AuthorId).Distinct().ToArray();
+        var avatarByAuthorId = await db.Users
+            .Where(u => authorIds.Contains(u.Id))
+            .ToDictionaryAsync(u => u.Id, u => u.AvatarDataUrl);
+
+        return messages
+            .Select(message => ToChannelMessageResponse(message, reactionsByMessageId, avatarByAuthorId))
+            .ToList();
+    }
+
     private static async Task<ChannelMessageResponse?> ChannelMessageById(AppDbContext db, int messageId)
     {
         var message = await db.ChannelMessages.FirstOrDefaultAsync(message => message.Id == messageId);
@@ -361,12 +503,13 @@ public static class MessageEndpoints
 
         var reactionsByMessageId = await DirectReactionsByMessageId(db, messages.Select(message => message.Id).ToArray());
         var authorIds = messages.Select(message => message.AuthorId).Distinct().ToArray();
-        var avatarByAuthorId = await db.Users
+        var authorById = await db.Users
             .Where(u => authorIds.Contains(u.Id))
-            .ToDictionaryAsync(u => u.Id, u => u.AvatarDataUrl);
+            .Select(user => new DirectMessageAuthor(user.Id, user.DisplayName, user.UserName ?? user.Id, user.AvatarDataUrl))
+            .ToDictionaryAsync(author => author.Id);
 
         return messages
-            .Select(message => ToDirectMessageResponse(message, currentUserId, reactionsByMessageId, avatarByAuthorId))
+            .Select(message => ToDirectMessageResponse(message, currentUserId, reactionsByMessageId, authorById))
             .ToList();
     }
 
@@ -383,10 +526,11 @@ public static class MessageEndpoints
         }
 
         var reactionsByMessageId = await DirectReactionsByMessageId(db, [messageId]);
-        var avatarByAuthorId = await db.Users
+        var authorById = await db.Users
             .Where(u => u.Id == message.AuthorId)
-            .ToDictionaryAsync(u => u.Id, u => u.AvatarDataUrl);
-        return ToDirectMessageResponse(message, currentUserId, reactionsByMessageId, avatarByAuthorId);
+            .Select(user => new DirectMessageAuthor(user.Id, user.DisplayName, user.UserName ?? user.Id, user.AvatarDataUrl))
+            .ToDictionaryAsync(author => author.Id);
+        return ToDirectMessageResponse(message, currentUserId, reactionsByMessageId, authorById);
     }
 
     private static async Task<Dictionary<int, MessageReactionResponse[]>> DirectReactionsByMessageId(
@@ -419,17 +563,21 @@ public static class MessageEndpoints
         DirectMessage message,
         string currentUserId,
         Dictionary<int, MessageReactionResponse[]> reactionsByMessageId,
-        Dictionary<string, string?> avatarByAuthorId)
+        Dictionary<string, DirectMessageAuthor> authorById)
     {
+        authorById.TryGetValue(message.AuthorId, out var author);
+
         return new DirectMessageResponse(
             message.Id,
             message.ConversationId,
             message.AuthorId,
+            author?.Name ?? message.AuthorId,
+            author?.Username ?? message.AuthorId,
             message.Time,
             message.Text,
             message.AuthorId == currentUserId,
             reactionsByMessageId.GetValueOrDefault(message.Id, []),
-            avatarByAuthorId.GetValueOrDefault(message.AuthorId));
+            author?.AvatarDataUrl);
     }
 
     private static async Task<DirectConversation> GetOrCreateDirectConversation(
@@ -522,6 +670,15 @@ public static class MessageEndpoints
         DirectMessageResponse[] Messages
     );
 
+    private sealed record DirectConversationSummaryResponse(
+        int ConversationId,
+        string OtherUserId,
+        string OtherName,
+        string OtherUsername,
+        string? OtherAvatarDataUrl,
+        int LatestMessageId
+    );
+
     private sealed record ChannelMessageResponse(
         int Id,
         string ServerId,
@@ -537,10 +694,19 @@ public static class MessageEndpoints
         int Id,
         int ConversationId,
         string AuthorId,
+        string AuthorName,
+        string AuthorUsername,
         string Time,
         string Text,
         bool Mine,
         MessageReactionResponse[] Reactions,
         string? AuthorAvatarDataUrl
+    );
+
+    private sealed record DirectMessageAuthor(
+        string Id,
+        string Name,
+        string Username,
+        string? AvatarDataUrl
     );
 }

@@ -157,6 +157,8 @@ namespace DiscordClone.Api.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ServerId", "ChannelName", "Id");
+
                     b.ToTable("ChannelMessages");
                 });
 

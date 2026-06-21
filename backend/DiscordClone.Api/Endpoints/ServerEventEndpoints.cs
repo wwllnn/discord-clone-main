@@ -100,14 +100,22 @@ public static class ServerEventEndpoints
 
                 db.ServerEvents.Add(serverEvent);
                 await db.SaveChangesAsync();
+
+                db.ServerEventRsvps.Add(new ServerEventRsvp
+                {
+                    ServerEventId = serverEvent.Id,
+                    UserId = userId
+                });
+                await db.SaveChangesAsync();
                 await hub.Clients.All.SendAsync("ServerEventsChanged", serverId);
 
                 var creatorUser = await db.Users
                     .Where(user => user.Id == userId)
                     .FirstOrDefaultAsync();
                 var creator = creatorUser is null ? null : ToEventUserResponse(creatorUser);
+                var interestedUsers = creator is null ? [] : new[] { creator };
 
-                return Results.Ok(ToResponse(serverEvent, 0, false, [], creator));
+                return Results.Ok(ToResponse(serverEvent, 1, true, interestedUsers, creator));
             })
             .RequireAuthorization();
 

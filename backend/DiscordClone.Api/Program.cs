@@ -94,6 +94,7 @@ app.UseCors("AngularDev");
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
+app.MapGet("/healthz", () => Results.Ok(new { status = "ok" }));
 app.MapHub<ChatHub>("/hubs/chat");
 await DatabaseSeeder.SeedAsync(app.Services);
 
@@ -150,12 +151,14 @@ app.MapPost("/api/auth/register",
             await db.SaveChangesAsync();
         }
 
+        await AddStarterServerMembershipsAsync(db, user.Id);
         await signInManager.SignInAsync(user, isPersistent: true);
         return Results.Ok(ToAuthUserResponse(user));
     });
 
 app.MapPost("/api/auth/login",
     async (
+        AppDbContext db,
         UserManager<AppUser> userManager,
         SignInManager<AppUser> signInManager,
         LoginRequest request) =>
@@ -183,14 +186,21 @@ app.MapPost("/api/auth/login",
             return Results.Unauthorized();
         }
 
+        await AddStarterServerMembershipsAsync(db, user.Id);
         return Results.Ok(ToAuthUserResponse(user));
     });
 
 app.MapGet("/api/auth/me",
-    async (ClaimsPrincipal principal, UserManager<AppUser> userManager) =>
+    async (ClaimsPrincipal principal, UserManager<AppUser> userManager, AppDbContext db) =>
     {
         var user = await userManager.GetUserAsync(principal);
-        return user is null ? Results.Unauthorized() : Results.Ok(ToAuthUserResponse(user));
+        if (user is null)
+        {
+            return Results.Unauthorized();
+        }
+
+        await AddStarterServerMembershipsAsync(db, user.Id);
+        return Results.Ok(ToAuthUserResponse(user));
     })
     .RequireAuthorization();
 
@@ -248,6 +258,75 @@ static string SlugFromUserName(string value)
         .ToArray();
     var slug = string.Join("-", new string(safeCharacters).Split('-', StringSplitOptions.RemoveEmptyEntries));
     return slug;
+}
+
+static async Task AddStarterServerMembershipsAsync(AppDbContext db, string userId)
+{
+    var defaultRoleName = userId == "will-harper" ? "Owner" : "Member";
+
+    foreach (var server in SeedData.Servers)
+    {
+        var isMember = await db.ServerMembers.AnyAsync(member =>
+            member.ServerId == server.Id &&
+            member.UserId == userId);
+
+        if (!isMember)
+        {
+            var nextSortOrder = await db.ServerMembers
+                .Where(member => member.ServerId == server.Id)
+                .Select(member => (int?)member.SortOrder)
+                .MaxAsync() ?? 0;
+
+            db.ServerMembers.Add(new ServerMember
+            {
+                ServerId = server.Id,
+                UserId = userId,
+                SortOrder = nextSortOrder + 1
+            });
+        }
+
+        var memberRole = await db.ServerRoles.FirstOrDefaultAsync(role =>
+            role.ServerId == server.Id &&
+            role.Name == defaultRoleName);
+
+        if (memberRole is not null)
+        {
+            var hasRole = await db.ServerMemberRoles.AnyAsync(role =>
+                role.ServerId == server.Id &&
+                role.UserId == userId &&
+                role.RoleId == memberRole.Id);
+
+            if (!hasRole)
+            {
+                db.ServerMemberRoles.Add(new ServerMemberRole
+                {
+                    ServerId = server.Id,
+                    UserId = userId,
+                    RoleId = memberRole.Id
+                });
+            }
+
+            if (userId == "will-harper")
+            {
+                var lowerRoleAssignments = await db.ServerMemberRoles
+                    .Where(role =>
+                        role.ServerId == server.Id &&
+                        role.UserId == userId &&
+                        role.RoleId != memberRole.Id)
+                    .ToListAsync();
+
+                if (lowerRoleAssignments.Count > 0)
+                {
+                    db.ServerMemberRoles.RemoveRange(lowerRoleAssignments);
+                }
+            }
+        }
+    }
+
+    if (db.ChangeTracker.HasChanges())
+    {
+        await db.SaveChangesAsync();
+    }
 }
 
 record RegisterRequest(

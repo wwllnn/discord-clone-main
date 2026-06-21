@@ -74,7 +74,8 @@ static class SeedData
     ];
 
     public static readonly ServerMember[] ServerMembers =
-    [
+    new ServerMember[]
+    {
         new() { ServerId = "gaming", UserId = "will-harper", SortOrder = 1 },
         new() { ServerId = "gaming", UserId = "maya-chen", SortOrder = 2 },
         new() { ServerId = "gaming", UserId = "casey-brooks", SortOrder = 3 },
@@ -111,10 +112,11 @@ static class SeedData
         new() { ServerId = "local-community", UserId = "avery-thompson", SortOrder = 4 },
         new() { ServerId = "local-community", UserId = "drew-walker", SortOrder = 5 },
         new() { ServerId = "local-community", UserId = "blake-santos", SortOrder = 6 }
-    ];
+    }.Concat(SchoolClubDemoServerMembers()).ToArray();
 
     public static readonly MemberProfile[] Members =
-    [
+    new MemberProfile[]
+    {
         new() { Id = "maya-chen", Name = "maya", Username = "mayachen", Role = "Offline", Status = "offline", About = "A seeded friend used to test the Friends and Direct Messages screens.", MemberSince = "Mar 2025", MutualServers = 3, MutualFriends = 4, SortOrder = 1 },
         new() { Id = "will-harper", Name = "will", Username = "william1212", Role = "Frontend", Status = "online", About = "Building the Angular Discord clone and learning as he goes.", MemberSince = "May 2026", MutualServers = 5, MutualFriends = 4, SortOrder = 2 },
         new() { Id = "sam-rivera", Name = "Sam Rivera", Username = "samrivera", Role = "Design", Status = "idle", About = "Keeps layout, hierarchy, and interaction details honest.", MemberSince = "Aug 2024", MutualServers = 2, MutualFriends = 3, SortOrder = 3 },
@@ -128,10 +130,11 @@ static class SeedData
         new() { Id = "avery-thompson", Name = "Avery Thompson", Username = "averyt", Role = "Community", Status = "idle", About = "Event organiser and occasional chaos gremlin.", MemberSince = "Oct 2024", MutualServers = 4, MutualFriends = 6, SortOrder = 11 },
         new() { Id = "blake-santos", Name = "Blake Santos", Username = "blakesnt", Role = "Backend", Status = "online", About = "Infrastructure nerd. If it can be automated, it will be.", MemberSince = "Dec 2023", MutualServers = 3, MutualFriends = 4, SortOrder = 12 },
         new() { Id = "drew-walker", Name = "Drew Walker", Username = "dreww", Role = "QA", Status = "offline", About = "Professional bug whisperer. Nothing escapes testing.", MemberSince = "Mar 2024", MutualServers = 2, MutualFriends = 2, SortOrder = 13 }
-    ];
+    }.Concat(SchoolClubDemoMembers()).ToArray();
 
     public static readonly ChannelMessage[] ChannelMessages =
-    [
+    new ChannelMessage[]
+    {
         // gaming / general
         new() { ServerId = "gaming", ChannelName = "general", AuthorId = "will-harper", Time = "5/25/26 at 2:15 PM", Text = "anyone up for ranked tonight?" },
         new() { ServerId = "gaming", ChannelName = "general", AuthorId = "sam-rivera", Time = "5/25/26 at 2:22 PM", Text = "i'm in, what time are you thinking?" },
@@ -184,7 +187,7 @@ static class SeedData
         new() { ServerId = "local-community", ChannelName = "resources", AuthorId = "sam-rivera", Time = "5/26/26 at 10:29 AM", Text = "Local resources, meeting notes, and useful links can live here." },
         // local-community / general
         new() { ServerId = "local-community", ChannelName = "general", AuthorId = "will-harper", Time = "5/26/26 at 10:38 AM", Text = "Local Community is set up for announcements, resources, meetings, and general chat." },
-    ];
+    }.Concat(SchoolClubOffTopicMessages()).ToArray();
 
     public static readonly DirectMessageSeed[] DirectMessages =
     [
@@ -221,6 +224,121 @@ static class SeedData
         new("priya-shah", "will-harper", "5/26/26 at 10:22 AM", "That is exactly what we are adding next."),
         new("priya-shah", "priya-shah", "5/26/26 at 10:25 AM", "date dividers are going to make a big difference for readability"),
         new("priya-shah", "will-harper", "5/26/26 at 10:27 AM", "totally, adding those next"),
+    ];
+
+    private static (string Id, string Name, string Username, string Role, string Status)[] SchoolClubDemoMemberSpecs() =>
+    [
+        ("nora-bennett", "Nora Bennett", "norab", "Student Council", "online"),
+        ("eli-martin", "Eli Martin", "elimartin", "Member", "idle"),
+        ("zoe-carter", "Zoe Carter", "zoecarter", "Member", "online"),
+        ("leo-wright", "Leo Wright", "leowright", "Treasurer", "offline"),
+        ("mia-cooper", "Mia Cooper", "miacooper", "Member", "online"),
+        ("owen-price", "Owen Price", "owenprice", "Member", "idle"),
+        ("ava-reed", "Ava Reed", "avareed", "Events", "online"),
+        ("noah-bell", "Noah Bell", "noahbell", "Member", "offline"),
+        ("lily-hughes", "Lily Hughes", "lilyh", "Member", "online"),
+        ("ethan-gray", "Ethan Gray", "ethangray", "Member", "idle"),
+        ("sophia-green", "Sophia Green", "sophiag", "Volunteer", "online"),
+        ("mason-hill", "Mason Hill", "masonhill", "Member", "offline"),
+        ("isla-brooks", "Isla Brooks", "islab", "Member", "online"),
+        ("logan-foster", "Logan Foster", "loganf", "Member", "idle"),
+        ("emma-ward", "Emma Ward", "emmaward", "Secretary", "online"),
+        ("lucas-ross", "Lucas Ross", "lucasr", "Member", "offline"),
+        ("grace-peterson", "Grace Peterson", "gracep", "Member", "online"),
+        ("henry-bailey", "Henry Bailey", "henryb", "Member", "idle"),
+        ("chloe-rivera", "Chloe Rivera", "chloer", "Member", "online"),
+        ("jack-morris", "Jack Morris", "jackm", "Member", "offline"),
+        ("ella-murphy", "Ella Murphy", "ellam", "Member", "online"),
+        ("ben-watson", "Ben Watson", "benw", "Member", "idle"),
+        ("ruby-sanders", "Ruby Sanders", "rubys", "Member", "online"),
+        ("caleb-cole", "Caleb Cole", "calebc", "Member", "offline"),
+        ("hannah-powell", "Hannah Powell", "hannahp", "Member", "online"),
+        ("wyatt-long", "Wyatt Long", "wyattl", "Member", "idle"),
+        ("victoria-jenkins", "Victoria Jenkins", "vjenkins", "Member", "online"),
+        ("aaron-perry", "Aaron Perry", "aaronp", "Member", "offline"),
+        ("claire-bryant", "Claire Bryant", "claireb", "Member", "online"),
+        ("isaac-evans", "Isaac Evans", "isaace", "Member", "idle")
+    ];
+
+    private static MemberProfile[] SchoolClubDemoMembers() =>
+        SchoolClubDemoMemberSpecs()
+            .Select((member, index) => new MemberProfile
+            {
+                Id = member.Id,
+                Name = member.Name,
+                Username = member.Username,
+                Role = member.Role,
+                Status = member.Status,
+                About = "School Club demo member for testing search and member suggestions.",
+                MemberSince = "May 2026",
+                MutualServers = 1,
+                MutualFriends = 0,
+                SortOrder = 100 + index
+            })
+            .ToArray();
+
+    private static ServerMember[] SchoolClubDemoServerMembers() =>
+        SchoolClubDemoMemberSpecs()
+            .Select((member, index) => new ServerMember
+            {
+                ServerId = "school-club",
+                UserId = member.Id,
+                SortOrder = 6 + index
+            })
+            .ToArray();
+
+    private static ChannelMessage[] SchoolClubOffTopicMessages() =>
+    [
+        new() { ServerId = "school-club", ChannelName = "off-topic", AuthorId = "nora-bennett", Time = "5/27/26 at 8:10 AM", Text = "who is bringing poster markers for the club fair table?" },
+        new() { ServerId = "school-club", ChannelName = "off-topic", AuthorId = "eli-martin", Time = "5/27/26 at 8:12 AM", Text = "I can bring markers and tape after lunch" },
+        new() { ServerId = "school-club", ChannelName = "off-topic", AuthorId = "zoe-carter", Time = "5/27/26 at 8:18 AM", Text = "the concert committee needs two volunteers for setup" },
+        new() { ServerId = "school-club", ChannelName = "off-topic", AuthorId = "leo-wright", Time = "5/27/26 at 8:31 AM", Text = "budget spreadsheet is updated for the snack table" },
+        new() { ServerId = "school-club", ChannelName = "off-topic", AuthorId = "mia-cooper", Time = "5/27/26 at 9:04 AM", Text = "can someone confirm the meeting room before announcements go out?" },
+        new() { ServerId = "school-club", ChannelName = "off-topic", AuthorId = "owen-price", Time = "5/27/26 at 9:15 AM", Text = "I saw room 214 on the schedule this morning" },
+        new() { ServerId = "school-club", ChannelName = "off-topic", AuthorId = "ava-reed", Time = "5/27/26 at 9:42 AM", Text = "contest signups look good, we have 18 people already" },
+        new() { ServerId = "school-club", ChannelName = "off-topic", AuthorId = "noah-bell", Time = "5/27/26 at 10:08 AM", Text = "does anyone have the playlist from last year's concert?" },
+        new() { ServerId = "school-club", ChannelName = "off-topic", AuthorId = "lily-hughes", Time = "5/27/26 at 10:22 AM", Text = "I can make a new playlist if people send song ideas" },
+        new() { ServerId = "school-club", ChannelName = "off-topic", AuthorId = "ethan-gray", Time = "5/27/26 at 10:40 AM", Text = "project board photos are in the shared folder now" },
+        new() { ServerId = "school-club", ChannelName = "off-topic", AuthorId = "sophia-green", Time = "5/27/26 at 11:03 AM", Text = "volunteer badges are printed and ready" },
+        new() { ServerId = "school-club", ChannelName = "off-topic", AuthorId = "mason-hill", Time = "5/27/26 at 11:27 AM", Text = "anyone staying after school to help fold flyers?" },
+        new() { ServerId = "school-club", ChannelName = "off-topic", AuthorId = "isla-brooks", Time = "5/27/26 at 11:45 AM", Text = "I'll stay for flyers if someone saves me a seat" },
+        new() { ServerId = "school-club", ChannelName = "off-topic", AuthorId = "logan-foster", Time = "5/27/26 at 12:02 PM", Text = "meeting snacks have been acquired" },
+        new() { ServerId = "school-club", ChannelName = "off-topic", AuthorId = "emma-ward", Time = "5/27/26 at 12:18 PM", Text = "minutes from yesterday's meeting are posted" },
+        new() { ServerId = "school-club", ChannelName = "off-topic", AuthorId = "lucas-ross", Time = "5/27/26 at 12:33 PM", Text = "the poster contest theme should probably be community" },
+        new() { ServerId = "school-club", ChannelName = "off-topic", AuthorId = "grace-peterson", Time = "5/27/26 at 12:49 PM", Text = "community works, but maybe add school spirit too" },
+        new() { ServerId = "school-club", ChannelName = "off-topic", AuthorId = "henry-bailey", Time = "5/27/26 at 1:07 PM", Text = "I can help judge the contest if needed" },
+        new() { ServerId = "school-club", ChannelName = "off-topic", AuthorId = "chloe-rivera", Time = "5/27/26 at 1:25 PM", Text = "reminder to bring permission slips for the museum trip" },
+        new() { ServerId = "school-club", ChannelName = "off-topic", AuthorId = "jack-morris", Time = "5/27/26 at 1:41 PM", Text = "permission slip turned in, finally" },
+        new() { ServerId = "school-club", ChannelName = "off-topic", AuthorId = "ella-murphy", Time = "5/27/26 at 2:06 PM", Text = "we need a quick icebreaker for the new member meeting" },
+        new() { ServerId = "school-club", ChannelName = "off-topic", AuthorId = "ben-watson", Time = "5/27/26 at 2:21 PM", Text = "two truths and a lie never fails" },
+        new() { ServerId = "school-club", ChannelName = "off-topic", AuthorId = "ruby-sanders", Time = "5/27/26 at 2:44 PM", Text = "I made a draft flyer for the fundraiser project" },
+        new() { ServerId = "school-club", ChannelName = "off-topic", AuthorId = "caleb-cole", Time = "5/27/26 at 3:02 PM", Text = "fundraiser project title needs to be shorter" },
+        new() { ServerId = "school-club", ChannelName = "off-topic", AuthorId = "hannah-powell", Time = "5/27/26 at 3:24 PM", Text = "how about Books and Bites for the fundraiser?" },
+        new() { ServerId = "school-club", ChannelName = "off-topic", AuthorId = "wyatt-long", Time = "5/27/26 at 3:40 PM", Text = "Books and Bites is actually solid" },
+        new() { ServerId = "school-club", ChannelName = "off-topic", AuthorId = "victoria-jenkins", Time = "5/27/26 at 4:05 PM", Text = "club fair booth layout is uploaded in the drive" },
+        new() { ServerId = "school-club", ChannelName = "off-topic", AuthorId = "aaron-perry", Time = "5/27/26 at 4:18 PM", Text = "the left side of the booth should have the project board" },
+        new() { ServerId = "school-club", ChannelName = "off-topic", AuthorId = "claire-bryant", Time = "5/27/26 at 4:36 PM", Text = "do we want a sign-up QR code or paper sheet?" },
+        new() { ServerId = "school-club", ChannelName = "off-topic", AuthorId = "isaac-evans", Time = "5/27/26 at 4:52 PM", Text = "paper sheet as backup, QR code as primary" },
+        new() { ServerId = "school-club", ChannelName = "off-topic", AuthorId = "nora-bennett", Time = "5/28/26 at 8:03 AM", Text = "morning, the meeting agenda has three items today" },
+        new() { ServerId = "school-club", ChannelName = "off-topic", AuthorId = "eli-martin", Time = "5/28/26 at 8:19 AM", Text = "agenda item one should be the concert schedule" },
+        new() { ServerId = "school-club", ChannelName = "off-topic", AuthorId = "zoe-carter", Time = "5/28/26 at 8:37 AM", Text = "concert schedule is almost final, waiting on one teacher reply" },
+        new() { ServerId = "school-club", ChannelName = "off-topic", AuthorId = "leo-wright", Time = "5/28/26 at 9:01 AM", Text = "if the concert runs long we may need extra cleanup volunteers" },
+        new() { ServerId = "school-club", ChannelName = "off-topic", AuthorId = "mia-cooper", Time = "5/28/26 at 9:26 AM", Text = "I can make the cleanup volunteer sheet" },
+        new() { ServerId = "school-club", ChannelName = "off-topic", AuthorId = "owen-price", Time = "5/28/26 at 9:44 AM", Text = "can the contest deadline move to Friday?" },
+        new() { ServerId = "school-club", ChannelName = "off-topic", AuthorId = "ava-reed", Time = "5/28/26 at 10:12 AM", Text = "Friday deadline is better for the contest judges" },
+        new() { ServerId = "school-club", ChannelName = "off-topic", AuthorId = "noah-bell", Time = "5/28/26 at 10:29 AM", Text = "does the project board need printed photos or captions?" },
+        new() { ServerId = "school-club", ChannelName = "off-topic", AuthorId = "lily-hughes", Time = "5/28/26 at 10:47 AM", Text = "printed photos first, captions if there is space" },
+        new() { ServerId = "school-club", ChannelName = "off-topic", AuthorId = "ethan-gray", Time = "5/28/26 at 11:05 AM", Text = "we should test the microphone before the concert" },
+        new() { ServerId = "school-club", ChannelName = "off-topic", AuthorId = "sophia-green", Time = "5/28/26 at 11:23 AM", Text = "I'll ask the office about microphone access" },
+        new() { ServerId = "school-club", ChannelName = "off-topic", AuthorId = "mason-hill", Time = "5/28/26 at 11:41 AM", Text = "who is making the welcome slide for the meeting?" },
+        new() { ServerId = "school-club", ChannelName = "off-topic", AuthorId = "isla-brooks", Time = "5/28/26 at 12:08 PM", Text = "I can make the welcome slide during lunch" },
+        new() { ServerId = "school-club", ChannelName = "off-topic", AuthorId = "logan-foster", Time = "5/28/26 at 12:31 PM", Text = "the off topic channel is somehow more organized than general" },
+        new() { ServerId = "school-club", ChannelName = "off-topic", AuthorId = "emma-ward", Time = "5/28/26 at 12:54 PM", Text = "posting meeting notes after the bell" },
+        new() { ServerId = "school-club", ChannelName = "off-topic", AuthorId = "lucas-ross", Time = "5/28/26 at 1:14 PM", Text = "contest entries should include name and grade on the back" },
+        new() { ServerId = "school-club", ChannelName = "off-topic", AuthorId = "grace-peterson", Time = "5/28/26 at 1:37 PM", Text = "good call, anonymous judging can use entry numbers" },
+        new() { ServerId = "school-club", ChannelName = "off-topic", AuthorId = "henry-bailey", Time = "5/28/26 at 2:03 PM", Text = "I found a box for collecting contest entries" },
+        new() { ServerId = "school-club", ChannelName = "off-topic", AuthorId = "chloe-rivera", Time = "5/28/26 at 2:26 PM", Text = "museum trip reminder is going in announcements" },
+        new() { ServerId = "school-club", ChannelName = "off-topic", AuthorId = "jack-morris", Time = "5/28/26 at 2:50 PM", Text = "someone please remind me to bring the project board tomorrow" }
     ];
 }
 

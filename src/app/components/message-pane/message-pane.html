@@ -127,7 +127,20 @@
             <div class="mt-4 flex flex-wrap items-center gap-2 text-sm font-semibold text-zinc-100">
               <span>No servers in common</span>
               <span class="text-zinc-600">•</span>
-              <button class="h-8 cursor-pointer rounded-md bg-zinc-800 px-3 text-sm font-bold text-white transition hover:bg-zinc-700" type="button">Remove Friend</button>
+              @if (directUserIsFriend()) {
+                <span class="relative">
+                  <button class="h-8 cursor-pointer rounded-md bg-zinc-800 px-3 text-sm font-bold text-white transition hover:bg-zinc-700" type="button" (click)="toggleDirectFriendActions($event)" aria-haspopup="menu" [attr.aria-expanded]="directFriendActionsOpen()">Friend</button>
+                  @if (directFriendActionsOpen()) {
+                    <button class="absolute left-0 top-[calc(100%+8px)] z-30 h-12 w-48 cursor-pointer rounded-lg border border-white/10 bg-zinc-700 px-4 text-left text-sm font-bold text-white shadow-2xl shadow-black/70 transition hover:bg-zinc-600" type="button" role="menuitem" (click)="removeDirectFriend($event, friend.id)">
+                      Remove Friend
+                    </button>
+                  }
+                </span>
+              } @else if (directUserFriendRequestPending()) {
+                <button class="h-8 cursor-default rounded-md bg-indigo-500/70 px-3 text-sm font-bold text-indigo-100/70" type="button" disabled>Friend Request Sent</button>
+              } @else {
+                <button class="h-8 cursor-pointer rounded-md bg-zinc-800 px-3 text-sm font-bold text-white transition hover:bg-zinc-700" type="button" (click)="friendRequested.emit(friend.username)">Add Friend</button>
+              }
               <button class="h-8 cursor-pointer rounded-md bg-zinc-800 px-3 text-sm font-bold text-white transition hover:bg-zinc-700" type="button">Block</button>
             </div>
           </section>

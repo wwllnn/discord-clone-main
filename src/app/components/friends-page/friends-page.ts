@@ -35,6 +35,7 @@ export class FriendsPage {
   readonly friends = input.required<MemberItem[]>();
   readonly pendingRequests = input.required<FriendRequestItem[]>();
   readonly directMessageOpened = output<string>();
+  readonly friendRemoved = output<string>();
 
   protected readonly addFriendUsername = signal('');
   protected readonly addFriendRequestSent = signal(false);
@@ -94,6 +95,11 @@ export class FriendsPage {
 
   protected openDirectMessage(memberId: string) {
     this.directMessageOpened.emit(memberId);
+  }
+
+  protected removeFriend(event: Event, memberId: string) {
+    event.stopPropagation();
+    this.friendRemoved.emit(memberId);
   }
 
   protected memberInitials(member: MemberItem | null | undefined) {

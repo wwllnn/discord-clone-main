@@ -20,6 +20,8 @@ export interface DirectMessage {
   id: number;
   conversationId: number;
   authorId: string;
+  authorName?: string;
+  authorUsername?: string;
   time: string;
   text: string;
   mine: boolean;
@@ -30,4 +32,13 @@ export interface DirectMessage {
 export interface DirectConversationMessages {
   conversationId: number;
   messages: DirectMessage[];
+}
+
+export interface DirectConversationSummary {
+  conversationId: number;
+  otherUserId: string;
+  otherName: string;
+  otherUsername: string;
+  otherAvatarDataUrl?: string | null;
+  latestMessageId: number;
 }

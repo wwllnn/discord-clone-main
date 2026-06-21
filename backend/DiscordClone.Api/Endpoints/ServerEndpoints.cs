@@ -452,7 +452,8 @@ public static class ServerEndpoints
                         memberRole => memberRole.RoleId,
                         role => role.Id,
                         (memberRole, role) => new { memberRole.UserId, Role = role })
-                    .OrderBy(item => item.Role.SortOrder)
+                    .OrderBy(item => RolePriority(item.Role.Name))
+                    .ThenBy(item => item.Role.SortOrder)
                     .GroupBy(item => item.UserId)
                     .ToDictionaryAsync(
                         group => group.Key,
@@ -900,6 +901,14 @@ public static class ServerEndpoints
                 (_, role) => role)
             .AnyAsync(role => role.CanManageChannels);
     }
+
+    private static int RolePriority(string roleName)
+        => roleName switch
+        {
+            "Owner" => 0,
+            "Admin" => 1,
+            _ => 2
+        };
 
     private static async Task<bool> UserIsOwner(AppDbContext db, ClaimsPrincipal user, string serverId)
     {

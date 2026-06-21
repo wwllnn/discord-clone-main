@@ -26,7 +26,11 @@ public static class FriendEndpoints
             .RequireAuthorization();
 
         app.MapDelete("/api/friends/{friendId}",
-            async (AppDbContext db, ClaimsPrincipal principal, IHubContext<ChatHub> hub, string friendId) =>
+            async (
+                AppDbContext db,
+                ClaimsPrincipal principal,
+                IHubContext<ChatHub> hub,
+                string friendId) =>
             {
                 var userId = principal.FindFirstValue(ClaimTypes.NameIdentifier);
 
@@ -47,7 +51,7 @@ public static class FriendEndpoints
 
                 if (friendship is null)
                 {
-                    return Results.NotFound();
+                    return Results.Ok();
                 }
 
                 db.Friendships.Remove(friendship);
@@ -70,12 +74,21 @@ public static class FriendEndpoints
                     return Results.Unauthorized();
                 }
 
-                var requests = await db.FriendRequests
-                    .Where(request => request.ToUserId == userId)
-                    .OrderByDescending(request => request.CreatedAtUtc)
-                    .ToListAsync();
+                return Results.Ok(await FriendRequestsForUser(db, userId, outgoing: false));
+            })
+            .RequireAuthorization();
 
-                return Results.Ok(await ToFriendRequestResponses(db, requests));
+        app.MapGet("/api/friend-requests/outgoing",
+            async (AppDbContext db, ClaimsPrincipal principal) =>
+            {
+                var userId = principal.FindFirstValue(ClaimTypes.NameIdentifier);
+
+                if (userId is null)
+                {
+                    return Results.Unauthorized();
+                }
+
+                return Results.Ok(await FriendRequestsForUser(db, userId, outgoing: true));
             })
             .RequireAuthorization();
 
@@ -285,11 +298,25 @@ public static class FriendEndpoints
             : new FriendResponse(user.Id, user.DisplayName, user.UserName ?? user.Id, user.AvatarDataUrl);
     }
 
+    private static async Task<FriendRequestResponse[]> FriendRequestsForUser(
+        AppDbContext db,
+        string userId,
+        bool outgoing)
+    {
+        var requests = await db.FriendRequests
+            .Where(request => outgoing ? request.FromUserId == userId : request.ToUserId == userId)
+            .OrderByDescending(request => request.CreatedAtUtc)
+            .ToListAsync();
+
+        return await ToFriendRequestResponses(db, requests);
+    }
+
     private static async Task<FriendRequestResponse?> ToFriendRequestResponse(AppDbContext db, FriendRequest request)
     {
         var fromUser = await db.Users.FirstOrDefaultAsync(user => user.Id == request.FromUserId);
+        var toUser = await db.Users.FirstOrDefaultAsync(user => user.Id == request.ToUserId);
 
-        if (fromUser is null)
+        if (fromUser is null || toUser is null)
         {
             return null;
         }
@@ -301,6 +328,9 @@ public static class FriendEndpoints
             fromUser.UserName ?? fromUser.Id,
             fromUser.AvatarDataUrl,
             request.ToUserId,
+            toUser.DisplayName,
+            toUser.UserName ?? toUser.Id,
+            toUser.AvatarDataUrl,
             request.CreatedAtUtc);
     }
 
@@ -309,16 +339,20 @@ public static class FriendEndpoints
         IEnumerable<FriendRequest> requests)
     {
         var requestList = requests.ToArray();
-        var fromUserIds = requestList.Select(request => request.FromUserId).Distinct().ToArray();
-        var fromUsers = await db.Users
-            .Where(user => fromUserIds.Contains(user.Id))
+        var requestUserIds = requestList
+            .SelectMany(request => new[] { request.FromUserId, request.ToUserId })
+            .Distinct()
+            .ToArray();
+        var users = await db.Users
+            .Where(user => requestUserIds.Contains(user.Id))
             .ToDictionaryAsync(user => user.Id);
 
         return requestList
-            .Where(request => fromUsers.ContainsKey(request.FromUserId))
+            .Where(request => users.ContainsKey(request.FromUserId) && users.ContainsKey(request.ToUserId))
             .Select(request =>
             {
-                var fromUser = fromUsers[request.FromUserId];
+                var fromUser = users[request.FromUserId];
+                var toUser = users[request.ToUserId];
                 return new FriendRequestResponse(
                     request.Id,
                     request.FromUserId,
@@ -326,6 +360,9 @@ public static class FriendEndpoints
                     fromUser.UserName ?? fromUser.Id,
                     fromUser.AvatarDataUrl,
                     request.ToUserId,
+                    toUser.DisplayName,
+                    toUser.UserName ?? toUser.Id,
+                    toUser.AvatarDataUrl,
                     request.CreatedAtUtc);
             })
             .ToArray();
@@ -342,6 +379,9 @@ public static class FriendEndpoints
         string FromUsername,
         string? FromAvatarDataUrl,
         string ToUserId,
+        string ToName,
+        string ToUsername,
+        string? ToAvatarDataUrl,
         DateTime CreatedAtUtc
     );
 

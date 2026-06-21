@@ -3,7 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthUser } from '../models/auth.model';
 import { ChatMessage } from '../models/message.model';
 import { ChannelMessageRepository } from '../repositories/channel-message.repository';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { apiBaseUrl } from './api-url';
 import { ChatHubService } from './chat-hub';
 
@@ -57,6 +57,7 @@ export class Message {
       authorId: author.id,
       time: this.formatMessageTime(new Date()),
       text: trimmedText,
+      authorAvatarDataUrl: author.avatarDataUrl,
     };
 
     this.nextMessageId += 1;
@@ -96,6 +97,25 @@ export class Message {
         },
         error: () => undefined,
       });
+  }
+
+  searchMessages(serverId: string, query: string, channelName?: string | null, authorId?: string | null) {
+    let params = new HttpParams()
+      .set('query', query)
+      .set('take', 50);
+
+    if (channelName) {
+      params = params.set('channelName', channelName);
+    }
+
+    if (authorId) {
+      params = params.set('authorId', authorId);
+    }
+
+    return this.http.get<ChatMessage[]>(`${this.apiBaseUrl}/api/servers/${serverId}/messages/search`, {
+      params,
+      withCredentials: true,
+    });
   }
 
   private nextId(messages: ChatMessage[]) {

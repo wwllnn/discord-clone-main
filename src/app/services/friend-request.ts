@@ -13,6 +13,7 @@ export class FriendRequestService {
   private readonly apiBaseUrl = apiBaseUrl();
 
   readonly pendingRequests = signal<FriendRequestItem[]>([]);
+  readonly outgoingRequests = signal<FriendRequestItem[]>([]);
   readonly friends = signal<FriendItem[]>([]);
   readonly isSendingRequest = signal(false);
   readonly friendRequestError = signal<string | null>(null);
@@ -29,17 +30,13 @@ export class FriendRequestService {
     });
 
     this.chatHub.friendRequestAccepted$.subscribe((friend) => {
-      this.friends.update((friends) => {
-        if (friends.some((existing) => existing.id === friend.id)) {
-          return friends;
-        }
-
-        return [...friends, friend].sort((left, right) => left.name.localeCompare(right.name));
-      });
+      this.outgoingRequests.update((requests) => requests.filter((request) => request.toUserId !== friend.id));
+      this.addFriend(friend);
     });
 
     this.chatHub.friendRequestDeclined$.subscribe((requestId) => {
       this.pendingRequests.update((requests) => requests.filter((request) => request.id !== requestId));
+      this.outgoingRequests.update((requests) => requests.filter((request) => request.id !== requestId));
     });
 
     this.chatHub.friendRemoved$.subscribe((friendId) => {
@@ -65,6 +62,15 @@ export class FriendRequestService {
       });
   }
 
+  loadOutgoingRequests() {
+    this.http
+      .get<FriendRequestItem[]>(`${this.apiBaseUrl}/api/friend-requests/outgoing`, { withCredentials: true })
+      .subscribe({
+        next: (requests) => this.outgoingRequests.set(requests),
+        error: () => undefined,
+      });
+  }
+
   sendFriendRequest(username: string, afterSuccess?: () => void) {
     const trimmedUsername = username.trim();
 
@@ -82,13 +88,27 @@ export class FriendRequestService {
         { withCredentials: true },
       )
       .subscribe({
-        next: () => {
+        next: (request) => {
+          if (request) {
+            this.outgoingRequests.update((requests) => {
+              if (requests.some((existing) => existing.id === request.id || existing.toUserId === request.toUserId)) {
+                return requests;
+              }
+
+              return [request, ...requests];
+            });
+          }
           this.isSendingRequest.set(false);
           afterSuccess?.();
         },
         error: (error: HttpErrorResponse) => {
           this.isSendingRequest.set(false);
-          this.friendRequestError.set(this.errorMessage(error, 'Friend request failed.'));
+          const message = this.errorMessage(error, 'Friend request failed.');
+          this.friendRequestError.set(message);
+
+          if (message === 'Friend request already sent.') {
+            this.loadOutgoingRequests();
+          }
         },
       });
   }
@@ -99,13 +119,7 @@ export class FriendRequestService {
       .subscribe({
         next: (friend) => {
           this.pendingRequests.update((requests) => requests.filter((request) => request.id !== requestId));
-          this.friends.update((friends) => {
-            if (friends.some((existing) => existing.id === friend.id)) {
-              return friends;
-            }
-
-            return [...friends, friend].sort((left, right) => left.name.localeCompare(right.name));
-          });
+          this.addFriend(friend);
         },
         error: () => undefined,
       });
@@ -123,19 +137,38 @@ export class FriendRequestService {
   }
 
   removeFriend(friendId: string, afterSuccess?: () => void) {
+    this.friends.update((friends) => friends.filter((friend) => friend.id !== friendId));
+
     this.http
       .delete(`${this.apiBaseUrl}/api/friends/${friendId}`, { withCredentials: true })
       .subscribe({
         next: () => {
-          this.friends.update((friends) => friends.filter((friend) => friend.id !== friendId));
+          this.loadFriends();
           afterSuccess?.();
         },
-        error: () => undefined,
+        error: (error: HttpErrorResponse) => {
+          if (error.status === 404) {
+            afterSuccess?.();
+            return;
+          }
+
+          this.loadFriends();
+        },
       });
   }
 
   private errorMessage(error: HttpErrorResponse, fallback: string) {
     const response = error.error as { errors?: string[] } | null;
     return response?.errors?.[0] ?? fallback;
+  }
+
+  private addFriend(friend: FriendItem) {
+    this.friends.update((friends) => {
+      if (friends.some((existing) => existing.id === friend.id)) {
+        return friends;
+      }
+
+      return [...friends, friend].sort((left, right) => left.name.localeCompare(right.name));
+    });
   }
 }

@@ -1,5 +1,5 @@
 import { NgClass, NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import {
   LucideCalendarDays,
   LucideClock,
@@ -9,7 +9,8 @@ import {
   LucideUsers,
   LucideVolume2,
 } from '@lucide/angular';
-import { ServerEventInterestedUser, ServerEventItem } from '../../models/server-event.model';
+import { CreateEventModal } from '../create-event-modal/create-event-modal';
+import { ServerEventInterestedUser, ServerEventItem, ServerEventRequest } from '../../models/server-event.model';
 import { ServerEventService } from '../../services/server-event';
 
 @Component({
@@ -24,6 +25,7 @@ import { ServerEventService } from '../../services/server-event';
     LucidePlus,
     LucideUsers,
     LucideVolume2,
+    CreateEventModal,
   ],
   templateUrl: './server-events-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -34,12 +36,13 @@ export class ServerEventsPage {
 
   readonly serverId = input.required<string>();
   readonly serverName = input.required<string>();
+  readonly voiceChannels = input.required<string[]>();
   readonly canManageEvents = input(false);
 
-  readonly createEventOpened = output<void>();
-  readonly eventEdited = output<ServerEventItem>();
-
   protected readonly now = signal(new Date());
+  protected readonly createEventModalVisible = signal(false);
+  protected readonly eventModalMode = signal<'create' | 'edit'>('create');
+  protected readonly editingEvent = signal<ServerEventItem | null>(null);
   protected readonly isLoading = this.serverEventService.isLoading;
   protected readonly error = this.serverEventService.error;
   protected readonly events = computed(() => this.uniqueEvents(this.serverEventService.eventsForServer(this.serverId())));
@@ -75,8 +78,52 @@ export class ServerEventsPage {
     this.serverEventService.deleteEvent(this.serverId(), eventId);
   }
 
+  protected openCreateEventModal() {
+    if (!this.canManageEvents()) {
+      return;
+    }
+
+    this.eventModalMode.set('create');
+    this.editingEvent.set(null);
+    this.createEventModalVisible.set(true);
+  }
+
   protected editEvent(event: ServerEventItem) {
-    this.eventEdited.emit(event);
+    if (!this.canManageEvents()) {
+      return;
+    }
+
+    this.eventModalMode.set('edit');
+    this.editingEvent.set(event);
+    this.createEventModalVisible.set(true);
+  }
+
+  protected closeCreateEventModal() {
+    this.createEventModalVisible.set(false);
+    this.editingEvent.set(null);
+  }
+
+  protected createEvent(request: ServerEventRequest) {
+    this.serverEventService.createEvent(
+      this.serverId(),
+      request,
+      () => this.closeCreateEventModal(),
+    );
+  }
+
+  protected updateEvent(request: ServerEventRequest) {
+    const event = this.editingEvent();
+
+    if (!event) {
+      return;
+    }
+
+    this.serverEventService.updateEvent(
+      this.serverId(),
+      event.id,
+      request,
+      () => this.closeCreateEventModal(),
+    );
   }
 
   protected eventTrackId(event: ServerEventItem, index: number) {

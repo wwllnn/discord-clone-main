@@ -1,5 +1,4 @@
 import { Injectable } from '@angular/core';
-import { seedChannelMessages } from '../data/seed-messages';
 import { ChatMessage } from '../models/message.model';
 import { loadFromLocalStorage, saveToLocalStorage } from './local-storage';
 
@@ -8,12 +7,12 @@ import { loadFromLocalStorage, saveToLocalStorage } from './local-storage';
 })
 export class ChannelMessageRepository {
   // Repositories are the only files that know the localStorage key.
-  private readonly storageKey = 'discord-clone.channel-messages.v3';
+  private readonly storageKey = 'discord-clone.channel-messages.v4';
   private readonly maxCachedThreads = 20;
   private readonly maxCachedMessagesPerThread = 15;
 
   loadMessages() {
-    return loadFromLocalStorage<ChatMessage[]>(this.storageKey, seedChannelMessages);
+    return loadFromLocalStorage<ChatMessage[]>(this.storageKey, []);
   }
 
   saveMessages(messages: ChatMessage[]) {

@@ -38,6 +38,9 @@ public class AppDbContext : IdentityDbContext<AppUser>
             .HasIndex(reaction => new { reaction.ChannelMessageId, reaction.Emoji, reaction.UserId })
             .IsUnique();
 
+        modelBuilder.Entity<ChannelMessage>()
+            .HasIndex(message => new { message.ServerId, message.ChannelName, message.Id });
+
         modelBuilder.Entity<DirectMessageReaction>()
             .HasIndex(reaction => new { reaction.DirectMessageId, reaction.Emoji, reaction.UserId })
             .IsUnique();

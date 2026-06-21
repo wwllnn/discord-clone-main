@@ -318,18 +318,23 @@ export class MessagePane {
   private readonly gifService = inject(GifService);
   private readonly memberService = inject(Member);
   private readonly messageScrollArea = viewChild<ElementRef<HTMLElement>>('messageScrollArea');
+  private loadedThreadKey: string | null = null;
 
   readonly mode = input.required<MessagePaneMode>();
   readonly serverId = input.required<string>();
   readonly serverName = input.required<string>();
   readonly channel = input.required<ChannelItem>();
   readonly directUser = input<MemberItem | null | undefined>(null);
+  readonly directUserIsFriend = input(false);
+  readonly directUserFriendRequestPending = input(false);
   readonly currentUser = input<AuthUser | null>(null);
   readonly downloadAppStepCompleted = input(false);
 
   readonly inviteModalOpened = output<void>();
   readonly downloadModalOpened = output<void>();
   readonly profileOpened = output<ProfileOpenRequest>();
+  readonly friendRemoved = output<string>();
+  readonly friendRequested = output<string>();
   readonly serverInviteJoined = output<{ serverId: string; serverName: string }>();
 
   readonly messagePaneReady = signal(false);
@@ -340,6 +345,7 @@ export class MessagePane {
   readonly generalWelcomeVisible = computed(() => this.mode() === 'server' && this.channel().name === 'general');
   readonly hasChannelMessages = computed(() => this.messages().length > 0);
   readonly openMessageMenuId = signal<number | null>(null);
+  readonly directFriendActionsOpen = signal(false);
   readonly messageMenuPosition = signal<MessageMenuPosition>({ top: 0, right: 0 });
   readonly deleteConfirmMessage = signal<MessageLike | null>(null);
   readonly attachMenuOpen = signal(false);
@@ -422,6 +428,13 @@ export class MessagePane {
       if (mode === 'server') {
         const serverId = this.serverId();
         const channelName = this.channel().name;
+        const threadKey = `server:${serverId}:${channelName}`;
+
+        if (this.loadedThreadKey === threadKey) {
+          return;
+        }
+
+        this.loadedThreadKey = threadKey;
         this.messagePaneReady.set(false);
         untracked(() => {
           this.messageService.loadMessagesFromApi(serverId, channelName, () => {
@@ -434,6 +447,13 @@ export class MessagePane {
       const directUserId = this.directUser()?.id;
 
       if (directUserId) {
+        const threadKey = `dm:${directUserId}`;
+
+        if (this.loadedThreadKey === threadKey) {
+          return;
+        }
+
+        this.loadedThreadKey = threadKey;
         this.messagePaneReady.set(false);
         untracked(() => {
           this.directMessageService.loadMessagesFromApi(directUserId, () => {
@@ -443,6 +463,7 @@ export class MessagePane {
         return;
       }
 
+      this.loadedThreadKey = null;
       this.messagePaneReady.set(true);
     });
 
@@ -582,6 +603,17 @@ export class MessagePane {
 
   closeMessageMenu() {
     this.openMessageMenuId.set(null);
+  }
+
+  toggleDirectFriendActions(event: MouseEvent) {
+    event.stopPropagation();
+    this.directFriendActionsOpen.update((open) => !open);
+  }
+
+  removeDirectFriend(event: MouseEvent, memberId: string) {
+    event.stopPropagation();
+    this.directFriendActionsOpen.set(false);
+    this.friendRemoved.emit(memberId);
   }
 
   toggleAttachMenu(event: MouseEvent) {
@@ -824,6 +856,7 @@ export class MessagePane {
   @HostListener('document:click')
   closeMenusFromDocument() {
     this.closeMessageMenu();
+    this.directFriendActionsOpen.set(false);
     this.closeAttachMenu();
     this.closeMediaPicker();
   }
@@ -895,15 +928,27 @@ export class MessagePane {
   }
 
   messageAuthorName(authorId: string) {
-    return this.memberService.memberById(authorId)?.name ?? 'Unknown User';
+    return this.memberService.memberById(authorId)?.name ?? this.currentUserName(authorId) ?? 'Unknown User';
   }
 
   messageAuthorInitials(authorId: string) {
-    return this.memberInitials(this.memberService.memberById(authorId));
+    const member = this.memberService.memberById(authorId);
+
+    if (member) {
+      return this.memberInitials(member);
+    }
+
+    return this.initialsFromName(this.currentUserName(authorId)) || '?';
   }
 
   messageAuthorAvatarClass(authorId: string) {
-    return this.memberAvatarClass(this.memberService.memberById(authorId));
+    const member = this.memberService.memberById(authorId);
+
+    if (member) {
+      return this.memberAvatarClass(member);
+    }
+
+    return this.currentUser()?.id === authorId ? 'bg-indigo-400' : 'bg-zinc-500';
   }
 
   hasReacted(reaction: MessageReaction) {
@@ -912,12 +957,22 @@ export class MessagePane {
   }
 
   memberInitials(member: MemberItem | null | undefined) {
-    return member?.name
+    return this.initialsFromName(member?.name) || '?';
+  }
+
+  private currentUserName(authorId: string) {
+    const currentUser = this.currentUser();
+    return currentUser?.id === authorId ? currentUser.name : null;
+  }
+
+  private initialsFromName(name: string | null | undefined) {
+    return name
+      ?.trim()
       .split(/\s+/)
       .filter(Boolean)
       .slice(0, 2)
       .map((part) => part[0]?.toUpperCase())
-      .join('') || '?';
+      .join('') ?? '';
   }
 
   memberAvatarClass(member: MemberItem | null | undefined) {

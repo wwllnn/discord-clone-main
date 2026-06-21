@@ -5,6 +5,9 @@ export interface FriendRequestItem {
   fromUsername: string;
   fromAvatarDataUrl?: string | null;
   toUserId: string;
+  toName?: string | null;
+  toUsername?: string | null;
+  toAvatarDataUrl?: string | null;
   createdAtUtc: string;
 }
 

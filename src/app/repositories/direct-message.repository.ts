@@ -1,5 +1,4 @@
 import { Injectable } from '@angular/core';
-import { seedDirectMessages } from '../data/seed-messages';
 import { DirectMessage } from '../models/message.model';
 import { loadFromLocalStorage, saveToLocalStorage } from './local-storage';
 
@@ -8,12 +7,12 @@ import { loadFromLocalStorage, saveToLocalStorage } from './local-storage';
 })
 export class DirectMessageRepository {
   // Versioned key lets us reset seed data later without breaking old data.
-  private readonly storageKey = 'discord-clone.direct-messages.v5';
+  private readonly storageKey = 'discord-clone.direct-messages.v6';
   private readonly maxCachedConversations = 20;
   private readonly maxCachedMessagesPerConversation = 15;
 
   loadMessages() {
-    return loadFromLocalStorage<DirectMessage[]>(this.storageKey, seedDirectMessages);
+    return loadFromLocalStorage<DirectMessage[]>(this.storageKey, []);
   }
 
   saveMessages(messages: DirectMessage[]) {

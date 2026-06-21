@@ -4,6 +4,7 @@ import { LucideArrowUpDown, LucideSlidersHorizontal } from '@lucide/angular';
 import { AuthUser } from '../../models/auth.model';
 import { MemberItem } from '../../models/member.model';
 import { ServerSearch } from '../../services/server-search';
+import { initialsFromName, memberAvatarClass, memberInitials } from '../../utils/display-helpers';
 
 @Component({
   selector: 'app-server-search-panel',
@@ -27,7 +28,7 @@ export class ServerSearchPanel {
       return this.memberInitials(member);
     }
 
-    return this.initialsFromName(this.currentUserName(authorId)) || '?';
+    return initialsFromName(this.currentUserName(authorId)) || '?';
   }
 
   protected authorAvatarClass(authorId: string) {
@@ -50,27 +51,10 @@ export class ServerSearchPanel {
   }
 
   private memberInitials(member: MemberItem | null | undefined) {
-    return this.initialsFromName(member?.name) || '?';
-  }
-
-  private initialsFromName(name: string | null | undefined) {
-    return name
-      ?.trim()
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase())
-      .join('') ?? '';
+    return memberInitials(member);
   }
 
   private memberAvatarClass(member: MemberItem | null | undefined) {
-    if (!member) {
-      return 'bg-zinc-500';
-    }
-
-    const avatarClasses = ['bg-yellow-400', 'bg-indigo-400', 'bg-amber-400', 'bg-zinc-500', 'bg-rose-400'];
-    const charTotal = [...member.id].reduce((total, char) => total + char.charCodeAt(0), 0);
-
-    return avatarClasses[charTotal % avatarClasses.length];
+    return memberAvatarClass(member);
   }
 }

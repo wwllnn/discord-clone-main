@@ -30,6 +30,7 @@ import { ServerService } from '../../services/server';
 import { ServerSearch } from '../../services/server-search';
 import { ChannelSidebarActions } from '../../services/channel-sidebar-actions';
 import { VoiceState } from '../../services/voice-state';
+import { memberAvatarClass } from '../../utils/display-helpers';
 
 type ChannelModalMode = 'create' | 'edit';
 
@@ -421,14 +422,7 @@ export class ChannelSidebar {
   }
 
   protected memberAvatarClass(member: MemberItem | null | undefined) {
-    if (!member) {
-      return 'bg-zinc-500';
-    }
-
-    const avatarClasses = ['bg-yellow-400', 'bg-indigo-400', 'bg-amber-400', 'bg-zinc-500', 'bg-rose-400'];
-    const charTotal = [...member.id].reduce((total, char) => total + char.charCodeAt(0), 0);
-
-    return avatarClasses[charTotal % avatarClasses.length];
+    return memberAvatarClass(member);
   }
 
   private defaultChannelCategoryLabel(categoryKind: ChannelCategoryKind) {

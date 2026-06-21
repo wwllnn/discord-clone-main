@@ -34,6 +34,12 @@ import { DirectMessageService } from '../../services/direct-message';
 import { GifService } from '../../services/gif';
 import { Member } from '../../services/member';
 import { Message } from '../../services/message';
+import {
+  initialsFromName,
+  memberAvatarClass,
+  memberInitials,
+  serverInitials,
+} from '../../utils/display-helpers';
 
 type MessagePaneMode = 'server' | 'dm';
 type MessageMenuPosition = {
@@ -938,7 +944,7 @@ export class MessagePane {
       return this.memberInitials(member);
     }
 
-    return this.initialsFromName(this.currentUserName(authorId)) || '?';
+    return initialsFromName(this.currentUserName(authorId)) || '?';
   }
 
   messageAuthorAvatarClass(authorId: string) {
@@ -957,7 +963,7 @@ export class MessagePane {
   }
 
   memberInitials(member: MemberItem | null | undefined) {
-    return this.initialsFromName(member?.name) || '?';
+    return memberInitials(member);
   }
 
   private currentUserName(authorId: string) {
@@ -965,25 +971,8 @@ export class MessagePane {
     return currentUser?.id === authorId ? currentUser.name : null;
   }
 
-  private initialsFromName(name: string | null | undefined) {
-    return name
-      ?.trim()
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase())
-      .join('') ?? '';
-  }
-
   memberAvatarClass(member: MemberItem | null | undefined) {
-    if (!member) {
-      return 'bg-zinc-500';
-    }
-
-    const avatarClasses = ['bg-yellow-400', 'bg-indigo-400', 'bg-amber-400', 'bg-zinc-500', 'bg-rose-400'];
-    const charTotal = [...member.id].reduce((total, char) => total + char.charCodeAt(0), 0);
-
-    return avatarClasses[charTotal % avatarClasses.length];
+    return memberAvatarClass(member);
   }
 
   private scrollMessagesToBottom(behavior: ScrollBehavior, revealAfterScroll = false) {
@@ -1027,20 +1016,7 @@ export class MessagePane {
   }
 
   private serverInitials(serverName: string) {
-    const words = serverName
-      .split(/\s+/)
-      .map((word) => word.replace(/[^a-zA-Z0-9]/g, ''))
-      .filter(Boolean);
-
-    if (words.length === 0) {
-      return 's';
-    }
-
-    if (words.length === 1) {
-      return words[0].slice(0, 2).toLowerCase();
-    }
-
-    return words.slice(0, 2).map((word) => word[0]).join('').toLowerCase();
+    return serverInitials(serverName).toLowerCase();
   }
 
   private groupMessages<TMessage extends MessageLike>(messages: TMessage[]): GroupedMessage<TMessage>[] {

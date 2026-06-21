@@ -2,6 +2,7 @@ import { NgClass } from '@angular/common';
 import { Component, computed, input, output } from '@angular/core';
 import { AuthUser } from '../../models/auth.model';
 import { MemberItem } from '../../models/member.model';
+import { memberAvatarClass, memberInitials } from '../../utils/display-helpers';
 
 export type MemberListProfileRequest = {
   memberId: string;
@@ -40,22 +41,10 @@ export class MemberList {
   }
 
   protected memberInitials(member: MemberItem | null | undefined) {
-    return member?.name
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase())
-      .join('') || '?';
+    return memberInitials(member);
   }
 
   protected memberAvatarClass(member: MemberItem | null | undefined) {
-    if (!member) {
-      return 'bg-zinc-500';
-    }
-
-    const avatarClasses = ['bg-yellow-400', 'bg-indigo-400', 'bg-amber-400', 'bg-zinc-500', 'bg-rose-400'];
-    const charTotal = [...member.id].reduce((total, char) => total + char.charCodeAt(0), 0);
-
-    return avatarClasses[charTotal % avatarClasses.length];
+    return memberAvatarClass(member);
   }
 }

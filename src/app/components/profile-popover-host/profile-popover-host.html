@@ -1,0 +1,44 @@
+@if (profile(); as profile) {
+  @if (source() === 'floating' && floatingPosition(); as position) {
+    <div class="fixed inset-0 z-[70]" (pointerdown)="closed.emit()"></div>
+    <app-profile-popover
+      class="fixed z-[80] block"
+      [style.left.px]="position.left"
+      [style.top.px]="position.top"
+      [profile]="profile"
+      variant="floating"
+      [isSelf]="false"
+      [currentUserIsOwner]="currentUserIsOwner()"
+      [thoughtText]="profile.about"
+      [removeFriendVisible]="canRemoveFriend()"
+      (friendRemoved)="friendRemoved.emit($event)"
+      (directMessageOpened)="directMessageOpened.emit($event)"
+      (directMessageSubmitted)="directMessageSubmitted.emit($event)"
+      (roleAdded)="roleAdded.emit($event)"
+      (roleRemoved)="roleRemoved.emit($event)"
+    ></app-profile-popover>
+  }
+
+  @if (source() === 'member-list' && memberListPosition(); as position) {
+    <div class="fixed inset-0 z-[70]" (pointerdown)="closed.emit()"></div>
+    <app-profile-popover
+      class="fixed z-[80] block"
+      [style.left.px]="position.left"
+      [style.top.px]="position.top"
+      [profile]="profile"
+      variant="member-list"
+      [isSelf]="isSelf()"
+      [currentUserIsOwner]="currentUserIsOwner()"
+      [thoughtText]="thoughtText()"
+      [customThought]="isSelf() ? hasCustomStatus() : false"
+      [removeFriendVisible]="removeFriendVisible()"
+      (thoughtClicked)="statusModalOpened.emit()"
+      (thoughtDeleted)="customStatusDeleted.emit()"
+      (friendRemoved)="friendRemoved.emit($event)"
+      (directMessageOpened)="directMessageOpened.emit($event)"
+      (directMessageSubmitted)="directMessageSubmitted.emit($event)"
+      (roleAdded)="roleAdded.emit($event)"
+      (roleRemoved)="roleRemoved.emit($event)"
+    ></app-profile-popover>
+  }
+}

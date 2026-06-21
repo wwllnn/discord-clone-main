@@ -134,7 +134,7 @@
             [selectedServerName]="selectedServer().name"
             [selectedChannelName]="selectedChannelName()"
             [channels]="channels()"
-            [voiceChannels]="voiceChannels() ?? []"
+            [voiceChannels]="voiceChannels()"
             [currentUser]="currentUser()"
             [canManageChannels]="currentUserCanManageChannels()"
             (eventsOpened)="openEvents()"
@@ -151,75 +151,21 @@
               <svg lucideCompass class="size-5 shrink-0 text-zinc-200" aria-hidden="true"></svg>
               <span class="min-w-0 flex-1 truncate">Servers</span>
             </button>
-            <button class="flex h-10 w-full cursor-pointer items-center gap-3 rounded-md px-2 text-left text-sm font-bold text-zinc-400 transition hover:bg-white/5 hover:text-zinc-200">
+            <button class="flex h-10 w-full cursor-not-allowed items-center gap-3 rounded-md px-2 text-left text-sm font-bold text-zinc-600 opacity-60" type="button" disabled aria-disabled="true">
               <svg lucideCircleQuestionMark class="size-5 shrink-0" aria-hidden="true"></svg>
               <span class="min-w-0 flex-1 truncate">Quests</span>
+              <span class="rounded-full bg-zinc-800 px-2 py-0.5 text-[10px] font-black uppercase text-zinc-500">Soon</span>
             </button>
           </nav>
         } @else {
-          <!-- Friends/DM mode uses the same sidebar space for direct messages. -->
-          <nav class="space-y-2" aria-label="Direct message navigation">
-            <button class="flex h-10 w-full cursor-pointer items-center gap-3 rounded-md bg-zinc-700 px-2 text-left text-sm font-bold text-white" [attr.data-active]="mainView() === 'friends'" (click)="openFriends()">
-              <svg lucideUsers class="size-5 shrink-0 text-zinc-300" aria-hidden="true"></svg>
-              <span class="min-w-0 flex-1 truncate">Friends</span>
-              @if (pendingFriendRequestCount() > 0) {
-                <span class="grid min-w-4 place-items-center rounded-full bg-rose-500 px-1 text-[10px] font-black leading-4 text-white">
-                  {{ pendingFriendRequestCount() }}
-                </span>
-              }
-            </button>
-            <button class="flex h-10 w-full cursor-not-allowed items-center gap-3 rounded-md px-2 text-left text-sm font-bold text-zinc-500 opacity-60 blur-[0.2px]" type="button" disabled aria-disabled="true">
-              <svg lucideGift class="size-5 shrink-0" aria-hidden="true"></svg>
-              <span class="min-w-0 flex-1 truncate">Shop</span>
-              <span class="rounded-full bg-zinc-800 px-2 py-0.5 text-[10px] font-black uppercase text-zinc-400">Coming Soon</span>
-            </button>
-            <button class="flex h-10 w-full cursor-not-allowed items-center gap-3 rounded-md bg-zinc-900/60 px-2 text-left text-sm font-bold text-zinc-500 opacity-60 blur-[0.2px]" type="button" disabled aria-disabled="true">
-              <svg lucideCircleQuestionMark class="size-5 shrink-0" aria-hidden="true"></svg>
-              <span class="min-w-0 flex-1 truncate">Quests</span>
-              <span class="rounded-full bg-zinc-800 px-2 py-0.5 text-[10px] font-black uppercase text-zinc-400">Coming Soon</span>
-            </button>
-          </nav>
-
-          <div class="mt-4 flex items-center justify-between px-2 text-xs font-bold text-zinc-400">
-            <span>Direct Messages</span>
-            <button class="grid size-6 cursor-pointer place-items-center rounded text-zinc-400 transition hover:bg-white/10 hover:text-white" type="button" aria-label="Create direct message">
-              <svg lucidePlus class="size-4" aria-hidden="true"></svg>
-            </button>
-          </div>
-          <div class="mt-2 space-y-1">
-            @for (friend of friendRows(); track friend.id) {
-              <button class="flex h-10 w-full cursor-pointer items-center gap-3 rounded-md px-2 text-left transition hover:bg-white/5 data-[active=true]:bg-zinc-700" [attr.data-active]="selectedDirectMessageUserId() === friend.id" (click)="openDirectMessage(friend.id)">
-                <span class="relative grid size-8 shrink-0 place-items-center rounded-full text-xs font-black text-zinc-950" [ngClass]="memberAvatarClass(friend)">
-                  @if (friend.avatarDataUrl; as avatarUrl) {
-                    <img class="absolute inset-0 size-full rounded-full object-cover" [src]="avatarUrl" [alt]="friend.name + ' avatar'" />
-                  } @else {
-                    {{ memberInitials(friend) }}
-                  }
-                  <span class="absolute -bottom-0.5 -right-0.5 size-3 rounded-full border-2 border-zinc-950" [ngClass]="{
-                    'bg-emerald-400': friend.status === 'online',
-                    'bg-amber-400': friend.status === 'idle',
-                    'bg-zinc-500': friend.status === 'offline'
-                  }"></span>
-                </span>
-                <span class="min-w-0 flex-1 truncate text-sm font-semibold text-zinc-300">{{ friend.name }}</span>
-                @if (friend.unreadCount > 0) {
-                  <span class="grid min-w-5 place-items-center rounded-full bg-rose-500 px-1.5 text-[10px] font-black leading-5 text-white">{{ friend.unreadCount }}</span>
-                } @else if (friend.messageCount === 0) {
-                  <span class="rounded-md bg-zinc-800 px-3 py-1.5 text-xs font-black text-white">Wave</span>
-                }
-              </button>
-            }
-            @if (friendRows().length === 0) {
-              <div class="space-y-4 px-2 pt-1">
-                @for (slot of [1, 2, 3, 4, 5, 6, 7, 8, 9]; track slot) {
-                  <div class="flex items-center gap-3">
-                    <span class="size-8 shrink-0 rounded-full bg-zinc-900"></span>
-                    <span class="h-5 flex-1 rounded-full bg-zinc-900"></span>
-                  </div>
-                }
-              </div>
-            }
-          </div>
+          <app-dm-sidebar
+            [activeView]="mainView() === 'dm' ? 'dm' : 'friends'"
+            [pendingFriendRequestCount]="pendingFriendRequestCount()"
+            [rows]="friendRows()"
+            [selectedDirectMessageUserId]="selectedDirectMessageUserId()"
+            (friendsOpened)="openFriends()"
+            (directMessageOpened)="openDirectMessage($event)"
+          ></app-dm-sidebar>
         }
       </section>
     </aside>
@@ -290,7 +236,7 @@
             </div>
             <nav class="hidden min-w-0 items-center gap-4 md:flex" aria-label="Discover categories">
               @for (category of activeDiscoveryCategories(); track category) {
-                <button class="h-12 cursor-pointer border-b-2 px-1 text-sm font-bold transition" [ngClass]="category === 'Home' ? 'border-white text-white' : 'border-transparent text-zinc-400 hover:text-white'" type="button">
+                <button class="h-12 border-b-2 px-1 text-sm font-bold transition" [ngClass]="activeDiscoveryCategory() === category ? 'cursor-pointer border-white text-white' : isDiscoveryCategoryEnabled(category) ? 'cursor-pointer border-transparent text-zinc-400 hover:text-white' : 'cursor-not-allowed border-transparent text-zinc-600 opacity-60'" type="button" [disabled]="!isDiscoveryCategoryEnabled(category)" [attr.aria-disabled]="!isDiscoveryCategoryEnabled(category)" (click)="selectDiscoveryCategory(category)">
                   {{ category }}
                 </button>
               }
@@ -346,12 +292,6 @@
           }
           @if (mainView() === 'server') {
             <app-server-search-box [serverId]="selectedServerId()" [serverName]="selectedServer().name" [channels]="textChannels()" [members]="serverMembers()"></app-server-search-box>
-          } @else if (mainView() === 'discover') {
-            <label class="hidden h-8 w-60 items-center gap-2 rounded-md border border-white/10 bg-zinc-950 px-3 text-xs text-zinc-500 lg:flex">
-              <svg lucideSearch class="size-4 shrink-0" aria-hidden="true"></svg>
-              <span class="sr-only">{{ discoverySearchLabel() }}</span>
-              <input class="w-full bg-transparent text-zinc-200 outline-none placeholder:text-zinc-500" [placeholder]="discoverySearchPlaceholder()" />
-            </label>
           } @else if (mainView() === 'dm') {
             @if (selectedDirectMessageUser(); as friend) {
               <label class="hidden h-8 w-60 items-center gap-1.5 rounded-md border border-white/10 bg-zinc-950 px-2 text-xs text-zinc-500 lg:flex">
@@ -383,7 +323,7 @@
       } @else if (mainView() === 'discover') {
         <nav class="flex shrink-0 gap-2 overflow-x-auto border-b border-zinc-800 bg-zinc-950 px-3 py-2 md:hidden" aria-label="Mobile discover categories">
           @for (category of activeDiscoveryCategories(); track category) {
-            <button class="shrink-0 rounded-full bg-white/5 px-3 py-1.5 text-xs font-semibold text-zinc-300 data-[active=true]:bg-indigo-500 data-[active=true]:text-white" [attr.data-active]="category === 'Home'">
+            <button class="shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition data-[active=true]:bg-indigo-500 data-[active=true]:text-white" [ngClass]="isDiscoveryCategoryEnabled(category) ? 'bg-white/5 text-zinc-300' : 'cursor-not-allowed bg-white/[0.03] text-zinc-600 opacity-60'" [disabled]="!isDiscoveryCategoryEnabled(category)" [attr.aria-disabled]="!isDiscoveryCategoryEnabled(category)" [attr.data-active]="activeDiscoveryCategory() === category" (click)="selectDiscoveryCategory(category)">
               {{ category }}
             </button>
           }
@@ -411,12 +351,12 @@
       }
 
       @if (mainView() === 'discover') {
-        <app-discovery-page [view]="discoveryView()"></app-discovery-page>
+        <app-discovery-page [view]="discoveryView()" [category]="activeDiscoveryCategory()"></app-discovery-page>
       } @else if (mainView() === 'events') {
         <app-server-events-page
           [serverId]="selectedServerId()"
           [serverName]="selectedServer().name"
-          [voiceChannels]="voiceChannels() ?? []"
+          [voiceChannels]="voiceChannels()"
           [canManageEvents]="currentUserCanManageChannels()"
         ></app-server-events-page>
       } @else if (mainView() === 'friends') {
@@ -448,27 +388,25 @@
       }
     </section>
 
-    @if (selectedProfileMember(); as profile) {
-      @if (profilePopoverSource() === 'floating' && floatingProfilePosition(); as position) {
-        <div class="fixed inset-0 z-[70]" (pointerdown)="closeProfile()"></div>
-        <app-profile-popover
-          class="fixed z-[80] block"
-          [style.left.px]="position.left"
-          [style.top.px]="position.top"
-          [profile]="profile"
-          variant="floating"
-          [isSelf]="false"
-          [currentUserIsOwner]="currentServerMember()?.isOwner === true"
-          [thoughtText]="profile.about"
-          [removeFriendVisible]="canRemoveFriend(profile.id)"
-          (friendRemoved)="removeFriend($event)"
-          (directMessageOpened)="openDirectMessage($event)"
-          (directMessageSubmitted)="sendProfileDirectMessage($event.memberId, $event.text)"
-          (roleAdded)="addAdminRole($event.memberId)"
-          (roleRemoved)="removeAdminRole($event.memberId)"
-        ></app-profile-popover>
-      }
-    }
+    <app-profile-popover-host
+      [profile]="selectedProfileMember()"
+      [source]="profilePopoverSource()"
+      [floatingPosition]="floatingProfilePosition()"
+      [memberListPosition]="memberListProfilePosition()"
+      [currentUserId]="currentUser()?.id"
+      [currentUserIsOwner]="currentServerMember()?.isOwner === true"
+      [thoughtText]="thoughtBubbleText()"
+      [hasCustomStatus]="hasCustomStatus()"
+      [canRemoveFriend]="selectedProfileCanBeRemoved()"
+      (closed)="closeProfile()"
+      (statusModalOpened)="openStatusModal()"
+      (customStatusDeleted)="deleteCustomStatus()"
+      (friendRemoved)="removeFriend($event)"
+      (directMessageOpened)="openDirectMessage($event)"
+      (directMessageSubmitted)="sendProfileDirectMessage($event.memberId, $event.text)"
+      (roleAdded)="addAdminRole($event.memberId)"
+      (roleRemoved)="removeAdminRole($event.memberId)"
+    ></app-profile-popover-host>
 
     <!-- Right column is either the server member list or the selected DM profile. -->
     @if ((serverSearchPanelVisible() && mainView() === 'server') || (memberListVisible() && mainView() === 'server') || mainView() === 'dm') {
@@ -476,13 +414,6 @@
       @if (serverSearchPanelVisible() && mainView() === 'server') {
         <app-server-search-panel [members]="serverMembers()" [currentUser]="currentUser()"></app-server-search-panel>
       }
-      @if (selectedProfileMember(); as profile) {
-        @if (profilePopoverSource() === 'member-list' && memberListProfilePosition(); as position) {
-          <div class="fixed inset-0 z-[70]" (pointerdown)="closeProfile()"></div>
-          <app-profile-popover class="fixed z-[80] block" [style.left.px]="position.left" [style.top.px]="position.top" [profile]="profile" variant="member-list" [isSelf]="selectedProfileMemberId() === currentUser()?.id" [currentUserIsOwner]="currentServerMember()?.isOwner === true" [thoughtText]="thoughtBubbleText()" [customThought]="selectedProfileMemberId() === currentUser()?.id ? hasCustomStatus() : false" [removeFriendVisible]="selectedProfileMemberId() !== currentUser()?.id && canRemoveFriend(profile.id)" (thoughtClicked)="openStatusModal()" (thoughtDeleted)="deleteCustomStatus()" (friendRemoved)="removeFriend($event)" (directMessageOpened)="openDirectMessage($event)" (directMessageSubmitted)="sendProfileDirectMessage($event.memberId, $event.text)" (roleAdded)="addAdminRole($event.memberId)" (roleRemoved)="removeAdminRole($event.memberId)"></app-profile-popover>
-        }
-      }
-
       @if (mainView() === 'server') {
         <app-member-list
           [members]="serverMembers()"
@@ -573,25 +504,11 @@
     <app-download-modal (closed)="closeDownloadModal()"></app-download-modal>
   }
 
-  @if (removeFriendCandidate(); as friend) {
-    <div class="absolute inset-0 z-[180] grid place-items-center bg-black/75 px-4" (click)="closeRemoveFriendModal()">
-      <section class="w-full max-w-[420px] rounded-xl border border-white/10 bg-zinc-700 p-6 shadow-2xl shadow-black/70" role="dialog" aria-modal="true" [attr.aria-label]="'Remove ' + friend.username" (click)="$event.stopPropagation()">
-        <header class="flex items-start justify-between gap-4">
-          <h2 class="text-xl font-black text-white">Remove '{{ friend.username }}'</h2>
-          <button class="grid size-7 cursor-pointer place-items-center rounded text-zinc-300 transition hover:bg-white/10 hover:text-white" type="button" (click)="closeRemoveFriendModal()" aria-label="Close remove friend modal">
-            <svg lucideX class="size-5" aria-hidden="true"></svg>
-          </button>
-        </header>
-        <p class="mt-3 max-w-[340px] text-base font-medium leading-6 text-zinc-300">
-          Are you sure you want to remove <span class="font-bold text-zinc-100">{{ friend.username }}</span> from your friends?
-        </p>
-        <footer class="mt-6 grid grid-cols-2 gap-3">
-          <button class="h-10 cursor-pointer rounded-lg bg-zinc-600 text-sm font-bold text-white transition hover:bg-zinc-500" type="button" (click)="closeRemoveFriendModal()">Cancel</button>
-          <button class="h-10 cursor-pointer rounded-lg bg-rose-600 text-sm font-bold text-white transition hover:bg-rose-500" type="button" (click)="confirmRemoveFriend()">Remove Friend</button>
-        </footer>
-      </section>
-    </div>
-  }
+  <app-remove-friend-modal
+    [friend]="removeFriendCandidate()"
+    (closed)="closeRemoveFriendModal()"
+    (confirmed)="confirmRemoveFriend()"
+  ></app-remove-friend-modal>
 
   }
 </main>

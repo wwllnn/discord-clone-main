@@ -3,6 +3,7 @@ import { afterNextRender, ChangeDetectionStrategy, Component, computed, effect, 
 import { LucideCamera, LucideChevronRight, LucideCrown, LucideEllipsis, LucideGamepad2, LucideGift, LucideImage, LucidePencil, LucidePlus, LucideSmile, LucideTrash2, LucideUserCheck, LucideUsers, LucideX } from '@lucide/angular';
 import { MemberItem } from '../../models/member.model';
 import { DisplayPresence, presenceDotClass, presenceIcon, presenceLabel, presenceOptions, UserPresence } from '../../models/presence.model';
+import { memberAvatarClass, memberInitials } from '../../utils/display-helpers';
 import { resizeImageToDataUrl } from '../../utils/image-data-url';
 
 type ProfilePopoverVariant = 'footer' | 'member-list' | 'floating';
@@ -165,20 +166,10 @@ export class ProfilePopover {
 
   readonly displayTag = computed(() => this.profile().username);
   readonly profileInitials = computed(() => {
-    const profile = this.profile();
-
-    return profile.name
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase())
-      .join('') || '?';
+    return memberInitials(this.profile());
   });
   readonly profileAvatarClass = computed(() => {
-    const avatarClasses = ['bg-yellow-400', 'bg-indigo-400', 'bg-amber-400', 'bg-zinc-500', 'bg-rose-400'];
-    const charTotal = [...this.profile().id].reduce((total, char) => total + char.charCodeAt(0), 0);
-
-    return avatarClasses[charTotal % avatarClasses.length];
+    return memberAvatarClass(this.profile());
   });
 
   displayPresence() {

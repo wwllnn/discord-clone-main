@@ -6,13 +6,18 @@
           <label class="flex h-10 max-w-[506px] items-center gap-3 rounded-lg border border-white/10 bg-zinc-950 px-3 text-zinc-400">
             <span class="sr-only">Search friends</span>
             <svg lucideSearch class="size-5 shrink-0" aria-hidden="true"></svg>
-            <input class="min-w-0 flex-1 bg-transparent text-sm font-medium text-zinc-100 outline-none placeholder:text-zinc-400" placeholder="Search" />
+            <input class="min-w-0 flex-1 bg-transparent text-sm font-medium text-zinc-100 outline-none placeholder:text-zinc-400" [value]="friendSearchTerm()" (input)="updateFriendSearch($event)" placeholder="Search" />
+            @if (friendSearchTerm()) {
+              <button class="grid size-6 shrink-0 cursor-pointer place-items-center rounded text-zinc-400 transition hover:bg-white/10 hover:text-white" type="button" (click)="clearFriendSearch()" aria-label="Clear friends search">
+                <svg lucideX class="size-4" aria-hidden="true"></svg>
+              </button>
+            }
           </label>
 
           @if (filter() === 'pending') {
-            <h3 class="mt-6 text-sm font-black text-white">Received - {{ pendingFriendRequestCount() }}</h3>
+            <h3 class="mt-6 text-sm font-black text-white">Received - {{ visiblePendingRequests().length }}</h3>
             <div class="mt-4 border-t border-white/10">
-              @for (request of pendingRequests(); track request.id) {
+              @for (request of visiblePendingRequests(); track request.id) {
                 <div class="group flex min-h-16 w-full items-center gap-3 border-b border-transparent text-left transition hover:bg-white/5">
                   <span class="grid size-10 shrink-0 place-items-center overflow-hidden rounded-full text-xs font-black text-zinc-950" [ngClass]="friendRequestAvatarClass(request)">
                     @if (request.fromAvatarDataUrl) {
@@ -34,7 +39,7 @@
                 </div>
               } @empty {
                 <div class="py-10 text-sm font-semibold text-zinc-400">
-                  No pending friend requests.
+                  {{ friendSearchTerm().trim() ? 'No pending requests match your search.' : 'No pending friend requests.' }}
                 </div>
               }
             </div>
@@ -68,7 +73,7 @@
                 </div>
               } @empty {
                 <div class="py-10 text-sm font-semibold text-zinc-400">
-                  {{ filter() === 'online' ? 'No friends are online right now.' : filter() === 'blocked' ? 'You have no blocked users.' : 'No friends yet.' }}
+                  {{ friendSearchTerm().trim() ? 'No friends match your search.' : filter() === 'online' ? 'No friends are online right now.' : filter() === 'blocked' ? 'You have no blocked users.' : 'No friends yet.' }}
                 </div>
               }
             </div>

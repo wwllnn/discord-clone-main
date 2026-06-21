@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, input, output, signal } from '@angu
 import { LucideCompass, LucideDownload, LucideGamepad2, LucidePlus } from '@lucide/angular';
 import { MemberItem } from '../../models/member.model';
 import { Server } from '../../models/server.model';
+import { memberAvatarClass, memberInitials, serverInitials } from '../../utils/display-helpers';
 
 type RailTooltipEvent = {
   // Pass the DOM event upward so the parent can position the tooltip.
@@ -50,41 +51,15 @@ export class ServerRail {
   }
 
   serverInitials(serverName: string) {
-    // Server initials are just an avatar fallback when there is no icon.
-    const words = serverName
-      .split(/\s+/)
-      .map((word) => word.replace(/[^a-zA-Z0-9]/g, ''))
-      .filter(Boolean);
-
-    if (words.length === 0) {
-      return 's';
-    }
-
-    if (words.length === 1) {
-      return words[0].slice(0, 2);
-    }
-
-    return words.slice(0, 2).map((word) => word[0]).join('');
+    return serverInitials(serverName);
   }
 
   memberInitials(member: MemberItem | null | undefined) {
-    return member?.name
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase())
-      .join('') || '?';
+    return memberInitials(member);
   }
 
   memberAvatarClass(member: MemberItem | null | undefined) {
-    if (!member) {
-      return 'bg-zinc-500';
-    }
-
-    const avatarClasses = ['bg-yellow-400', 'bg-indigo-400', 'bg-amber-400', 'bg-zinc-500', 'bg-rose-400'];
-    const charTotal = [...member.id].reduce((total, char) => total + char.charCodeAt(0), 0);
-
-    return avatarClasses[charTotal % avatarClasses.length];
+    return memberAvatarClass(member);
   }
 
   startServerDrag(event: DragEvent, serverId: string) {

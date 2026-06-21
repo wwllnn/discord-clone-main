@@ -11,6 +11,7 @@ import {
 import { FriendRequestItem } from '../../models/friend-request.model';
 import { MemberItem } from '../../models/member.model';
 import { FriendRequestService } from '../../services/friend-request';
+import { initialsFromName, memberAvatarClass, memberInitials } from '../../utils/display-helpers';
 
 export type FriendFilter = 'online' | 'all' | 'pending' | 'blocked' | 'add';
 
@@ -39,19 +40,40 @@ export class FriendsPage {
 
   protected readonly addFriendUsername = signal('');
   protected readonly addFriendRequestSent = signal(false);
+  protected readonly friendSearchTerm = signal('');
   protected readonly addFriendRequestSending = this.friendRequestService.isSendingRequest;
   protected readonly addFriendRequestError = this.friendRequestService.friendRequestError;
   protected readonly pendingFriendRequestCount = computed(() => this.pendingRequests().length);
+  protected readonly visiblePendingRequests = computed(() => {
+    const searchTerm = this.normalizedSearchTerm();
+
+    if (!searchTerm) {
+      return this.pendingRequests();
+    }
+
+    return this.pendingRequests().filter((request) =>
+      this.matchesSearch([request.fromName, request.fromUsername], searchTerm),
+    );
+  });
   protected readonly visibleFriends = computed(() => {
+    const searchTerm = this.normalizedSearchTerm();
+    const matchingFriends = (friends: MemberItem[]) => {
+      if (!searchTerm) {
+        return friends;
+      }
+
+      return friends.filter((friend) => this.matchesSearch([friend.name, friend.username], searchTerm));
+    };
+
     if (this.filter() === 'online') {
-      return this.friends().filter((friend) => friend.status !== 'offline');
+      return matchingFriends(this.friends().filter((friend) => friend.status !== 'offline'));
     }
 
     if (this.filter() === 'blocked') {
       return [];
     }
 
-    return this.friends();
+    return matchingFriends(this.friends());
   });
   protected readonly friendListTitle = computed(() => {
     if (this.filter() === 'online') {
@@ -73,6 +95,18 @@ export class FriendsPage {
       this.addFriendRequestSent.set(false);
       this.friendRequestService.friendRequestError.set(null);
     }
+  }
+
+  protected updateFriendSearch(input: Event) {
+    const target = input.target;
+
+    if (target instanceof HTMLInputElement) {
+      this.friendSearchTerm.set(target.value);
+    }
+  }
+
+  protected clearFriendSearch() {
+    this.friendSearchTerm.set('');
   }
 
   protected sendFriendRequest() {
@@ -103,32 +137,15 @@ export class FriendsPage {
   }
 
   protected memberInitials(member: MemberItem | null | undefined) {
-    return member?.name
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase())
-      .join('') || '?';
+    return memberInitials(member);
   }
 
   protected memberAvatarClass(member: MemberItem | null | undefined) {
-    if (!member) {
-      return 'bg-zinc-500';
-    }
-
-    const avatarClasses = ['bg-yellow-400', 'bg-indigo-400', 'bg-amber-400', 'bg-zinc-500', 'bg-rose-400'];
-    const charTotal = [...member.id].reduce((total, char) => total + char.charCodeAt(0), 0);
-
-    return avatarClasses[charTotal % avatarClasses.length];
+    return memberAvatarClass(member);
   }
 
   protected friendRequestInitials(request: FriendRequestItem) {
-    return request.fromName
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase())
-      .join('') || '?';
+    return initialsFromName(request.fromName) || '?';
   }
 
   protected friendRequestAvatarClass(request: FriendRequestItem) {
@@ -140,5 +157,13 @@ export class FriendsPage {
     const charTotal = [...request.fromUserId].reduce((total, char) => total + char.charCodeAt(0), 0);
 
     return avatarClasses[charTotal % avatarClasses.length];
+  }
+
+  private normalizedSearchTerm() {
+    return this.friendSearchTerm().trim().toLowerCase();
+  }
+
+  private matchesSearch(values: Array<string | null | undefined>, searchTerm: string) {
+    return values.some((value) => value?.toLowerCase().includes(searchTerm));
   }
 }

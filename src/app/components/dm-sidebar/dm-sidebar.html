@@ -1,0 +1,62 @@
+<nav class="space-y-2" aria-label="Direct message navigation">
+  <button class="flex h-10 w-full cursor-pointer items-center gap-3 rounded-md bg-zinc-700 px-2 text-left text-sm font-bold text-white" [attr.data-active]="activeView() === 'friends'" (click)="friendsOpened.emit()">
+    <svg lucideUsers class="size-5 shrink-0 text-zinc-300" aria-hidden="true"></svg>
+    <span class="min-w-0 flex-1 truncate">Friends</span>
+    @if (pendingFriendRequestCount() > 0) {
+      <span class="grid min-w-4 place-items-center rounded-full bg-rose-500 px-1 text-[10px] font-black leading-4 text-white">
+        {{ pendingFriendRequestCount() }}
+      </span>
+    }
+  </button>
+  <button class="flex h-10 w-full cursor-not-allowed items-center gap-3 rounded-md px-2 text-left text-sm font-bold text-zinc-500 opacity-60 blur-[0.2px]" type="button" disabled aria-disabled="true">
+    <svg lucideGift class="size-5 shrink-0" aria-hidden="true"></svg>
+    <span class="min-w-0 flex-1 truncate">Shop</span>
+    <span class="rounded-full bg-zinc-800 px-2 py-0.5 text-[10px] font-black uppercase text-zinc-400">Coming Soon</span>
+  </button>
+  <button class="flex h-10 w-full cursor-not-allowed items-center gap-3 rounded-md bg-zinc-900/60 px-2 text-left text-sm font-bold text-zinc-500 opacity-60 blur-[0.2px]" type="button" disabled aria-disabled="true">
+    <svg lucideCircleQuestionMark class="size-5 shrink-0" aria-hidden="true"></svg>
+    <span class="min-w-0 flex-1 truncate">Quests</span>
+    <span class="rounded-full bg-zinc-800 px-2 py-0.5 text-[10px] font-black uppercase text-zinc-400">Coming Soon</span>
+  </button>
+</nav>
+
+<div class="mt-4 flex items-center justify-between px-2 text-xs font-bold text-zinc-400">
+  <span>Direct Messages</span>
+  <button class="grid size-6 cursor-pointer place-items-center rounded text-zinc-400 transition hover:bg-white/10 hover:text-white" type="button" aria-label="Create direct message">
+    <svg lucidePlus class="size-4" aria-hidden="true"></svg>
+  </button>
+</div>
+<div class="mt-2 space-y-1">
+  @for (friend of rows(); track friend.id) {
+    <button class="flex h-10 w-full cursor-pointer items-center gap-3 rounded-md px-2 text-left transition hover:bg-white/5 data-[active=true]:bg-zinc-700" [attr.data-active]="selectedDirectMessageUserId() === friend.id" (click)="directMessageOpened.emit(friend.id)">
+      <span class="relative grid size-8 shrink-0 place-items-center rounded-full text-xs font-black text-zinc-950" [ngClass]="memberAvatarClass(friend)">
+        @if (friend.avatarDataUrl; as avatarUrl) {
+          <img class="absolute inset-0 size-full rounded-full object-cover" [src]="avatarUrl" [alt]="friend.name + ' avatar'" />
+        } @else {
+          {{ memberInitials(friend) }}
+        }
+        <span class="absolute -bottom-0.5 -right-0.5 size-3 rounded-full border-2 border-zinc-950" [ngClass]="{
+          'bg-emerald-400': friend.status === 'online',
+          'bg-amber-400': friend.status === 'idle',
+          'bg-zinc-500': friend.status === 'offline'
+        }"></span>
+      </span>
+      <span class="min-w-0 flex-1 truncate text-sm font-semibold text-zinc-300">{{ friend.name }}</span>
+      @if (friend.unreadCount > 0) {
+        <span class="grid min-w-5 place-items-center rounded-full bg-rose-500 px-1.5 text-[10px] font-black leading-5 text-white">{{ friend.unreadCount }}</span>
+      } @else if (friend.messageCount === 0) {
+        <span class="rounded-md bg-zinc-800 px-3 py-1.5 text-xs font-black text-white">Wave</span>
+      }
+    </button>
+  }
+  @if (rows().length === 0) {
+    <div class="space-y-4 px-2 pt-1">
+      @for (slot of [1, 2, 3, 4, 5, 6, 7, 8, 9]; track slot) {
+        <div class="flex items-center gap-3">
+          <span class="size-8 shrink-0 rounded-full bg-zinc-900"></span>
+          <span class="h-5 flex-1 rounded-full bg-zinc-900"></span>
+        </div>
+      }
+    </div>
+  }
+</div>

@@ -7,7 +7,6 @@ import {
   LucideChevronDown,
   LucideCircleQuestionMark,
   LucideCompass,
-  LucideGift,
   LucideHash,
   LucideInbox,
   LucideLogOut,
@@ -21,61 +20,57 @@ import {
   LucideUserPlus,
   LucideUsers,
   LucideVideo,
-  LucideX,
 } from '@lucide/angular';
 import { ChannelSidebar } from './components/channel-sidebar/channel-sidebar';
 import { DownloadModal } from './components/download-modal/download-modal';
+import { DmSidebar } from './components/dm-sidebar/dm-sidebar';
 import { CreateServerModal, CreateServerRequest } from './components/create-server-modal/create-server-modal';
 import { DirectMessageProfilePanel, DirectMessageProfileRequest } from './components/direct-message-profile-panel/direct-message-profile-panel';
 import { DiscoveryPage } from './components/discovery-page/discovery-page';
 import { FriendFilter, FriendsPage } from './components/friends-page/friends-page';
 import { MemberList, MemberListProfileRequest } from './components/member-list/member-list';
 import { MessagePane, ProfileOpenRequest } from './components/message-pane/message-pane';
-import { ProfilePopover } from './components/profile-popover/profile-popover';
+import { ProfilePopoverHost } from './components/profile-popover-host/profile-popover-host';
+import { RemoveFriendModal } from './components/remove-friend-modal/remove-friend-modal';
 import { ServerRail } from './components/server-rail/server-rail';
 import { ServerSearchBox } from './components/server-search-box/server-search-box';
 import { ServerSearchPanel } from './components/server-search-panel/server-search-panel';
 import { ServerEventsPage } from './components/server-events-page/server-events-page';
 import { StatusModal } from './components/status-modal/status-modal';
 import { UserFooter } from './components/user-footer/user-footer';
-import { discoveryContent, DiscoveryView } from './data/discovery';
-import { serverTemplates } from './data/server-templates';
-import { ChannelCategoryKind } from './models/channel-category.model';
-import { ChannelItem } from './models/channel.model';
+import { DiscoveryView } from './data/discovery';
 import { MemberItem } from './models/member.model';
-import { presenceDotClass, presenceIcon, presenceLabel, UserPresence } from './models/presence.model';
+import { UserPresence } from './models/presence.model';
 import { Channel } from './services/channel';
 import { ChannelCategory } from './services/channel-category';
 import { ChannelSidebarActions } from './services/channel-sidebar-actions';
+import { ChannelViewState } from './services/channel-view-state';
 import { Auth } from './services/auth';
+import { DiscoveryState } from './services/discovery-state';
 import { DirectMessageService } from './services/direct-message';
+import { DirectMessageSelection } from './services/direct-message-selection';
 import { InviteModal } from './components/invite-modal/invite-modal';
-import { FriendItem } from './models/friend-request.model';
 import { AppNavigation } from './services/app-navigation';
-import { FriendRequestService } from './services/friend-request';
+import { FriendState } from './services/friend-state';
+import { InviteState } from './services/invite-state';
 import { Member } from './services/member';
 import { Presence } from './services/presence';
+import { ProfileActions } from './services/profile-actions';
+import { ProfilePopoverSource } from './services/profile-popover-state';
+import { ServerActions } from './services/server-actions';
+import { ServerMemberState } from './services/server-member-state';
 import { ServerService } from './services/server';
 import { ServerSearch } from './services/server-search';
-import { UserStatus } from './services/user-status';
+import { TooltipState } from './services/tooltip-state';
+import { UserControls } from './services/user-controls';
 import { VoiceState } from './services/voice-state';
+import {
+  memberAvatarClass,
+  memberInitials,
+  serverInitials,
+} from './utils/display-helpers';
 
-type RailTooltip = {
-  label: string;
-  top: number;
-};
-type ToolbarTooltip = {
-  label: string;
-  left: number;
-  top: number;
-  placement: 'top' | 'bottom';
-};
-type ProfilePopoverSource = 'footer' | 'member-list' | 'floating';
 type ServerModalMode = 'create' | 'edit';
-type FloatingProfilePosition = {
-  left: number;
-  top: number;
-};
 @Component({
   selector: 'app-root',
   // Standalone Angular components list their template dependencies here.
@@ -86,18 +81,19 @@ type FloatingProfilePosition = {
     CreateServerModal,
     DirectMessageProfilePanel,
     DiscoveryPage,
+    DmSidebar,
     DownloadModal,
     FriendsPage,
     InviteModal,
     MemberList,
     MessagePane,
+    RemoveFriendModal,
     StatusModal,
     LucideBell,
     LucideCalendarDays,
     LucideChevronDown,
     LucideCircleQuestionMark,
     LucideCompass,
-    LucideGift,
     LucideHash,
     LucideInbox,
     LucideLogOut,
@@ -111,8 +107,7 @@ type FloatingProfilePosition = {
     LucideUserPlus,
     LucideUsers,
     LucideVideo,
-    LucideX,
-    ProfilePopover,
+    ProfilePopoverHost,
     ServerEventsPage,
     ServerSearchBox,
     ServerSearchPanel,
@@ -130,253 +125,130 @@ export class App {
   private readonly channelService = inject(Channel);
   private readonly channelCategoryService = inject(ChannelCategory);
   private readonly channelSidebarActions = inject(ChannelSidebarActions);
+  private readonly channelViewState = inject(ChannelViewState);
+  private readonly discoveryState = inject(DiscoveryState);
   private readonly directMessageService = inject(DirectMessageService);
-  private readonly friendRequestService = inject(FriendRequestService);
+  private readonly directMessageSelection = inject(DirectMessageSelection);
+  private readonly friendState = inject(FriendState);
+  private readonly inviteState = inject(InviteState);
   private readonly memberService = inject(Member);
   private readonly serverSearch = inject(ServerSearch);
   private readonly presenceService = inject(Presence);
-  private readonly userStatusService = inject(UserStatus);
+  private readonly profileActions = inject(ProfileActions);
+  private readonly serverActions = inject(ServerActions);
+  private readonly serverMemberState = inject(ServerMemberState);
+  private readonly tooltipState = inject(TooltipState);
+  private readonly userControls = inject(UserControls);
   private readonly voiceState = inject(VoiceState);
   private readonly router = inject(Router);
 
-  // Signals are reactive values. Calling signalName() reads the current value.
+  // Auth and routing
   protected readonly title = signal('discord-clone');
   protected readonly currentUser = this.authService.currentUser;
   protected readonly sessionChecked = this.authService.sessionChecked;
   protected readonly currentPath = this.appNavigation.currentPath;
   protected readonly authRouteVisible = this.appNavigation.authRouteVisible;
 
-  // Top-level UI state controls which major screen is visible.
+  // Main views and navigation badges
   protected readonly mainView = this.appNavigation.mainView;
-  protected readonly friendFilter = signal<FriendFilter>('online');
-  protected readonly pendingFriendRequests = this.friendRequestService.pendingRequests;
-  protected readonly pendingFriendRequestCount = computed(() => this.pendingFriendRequests().length);
-  protected readonly outgoingFriendRequests = this.friendRequestService.outgoingRequests;
+  protected readonly friendFilter = this.friendState.filter;
+  protected readonly pendingFriendRequests = this.friendState.pendingRequests;
+  protected readonly pendingFriendRequestCount = this.friendState.pendingRequestCount;
   protected readonly unreadDirectMessageCount = this.directMessageService.unreadDirectMessageCount;
   protected readonly unreadDirectMessageSender = computed(() => {
     return this.displayMemberById(this.directMessageService.latestUnreadDirectMessageUserId()) ?? null;
   });
   protected readonly memberListVisible = signal(false);
+
+  // Overlay visibility
   protected readonly userMenuVisible = signal(false);
   protected readonly serverMenuVisible = signal(false);
-
-  // Modal visibility state. Each modal is shown with an @if block in the template.
   protected readonly downloadModalVisible = signal(false);
   protected readonly createServerModalVisible = signal(false);
   protected readonly serverModalMode = signal<ServerModalMode>('create');
-  protected readonly statusModalVisible = signal(false);
-  protected readonly inviteModalVisible = signal(false);
+  protected readonly statusModalVisible = this.profileActions.statusModalVisible;
+  protected readonly inviteModalVisible = this.inviteState.visible;
 
-  // Voice, presence, tooltip, and selected-item state for the Discord UI.
-  protected readonly isMuted = signal(true);
-  protected readonly isDeafened = signal(false);
-  protected readonly currentPresence = signal<UserPresence>('online');
+  // Footer, voice, and tooltips
+  protected readonly isMuted = this.userControls.isMuted;
+  protected readonly isDeafened = this.userControls.isDeafened;
+  protected readonly currentPresence = this.userControls.currentPresence;
   protected readonly connectedVoice = this.voiceState.connectedVoice;
-  protected readonly railTooltip = signal<RailTooltip | null>(null);
-  protected readonly toolbarTooltip = signal<ToolbarTooltip | null>(null);
+  protected readonly railTooltip = this.tooltipState.railTooltip;
+  protected readonly toolbarTooltip = this.tooltipState.toolbarTooltip;
+
+  // Selected profile and direct message state
   protected readonly serverSearchPanelVisible = this.serverSearch.panelVisible;
-  protected readonly selectedDirectMessageMemberId = signal<string | null>(null);
-  protected readonly selectedDirectMessageUserId = this.selectedDirectMessageMemberId;
-  protected readonly selectedProfileMemberId = signal<string | null>(null);
-  protected readonly profilePopoverSource = signal<ProfilePopoverSource>('footer');
-  protected readonly floatingProfilePosition = signal<FloatingProfilePosition | null>(null);
-  protected readonly memberListProfilePosition = signal<FloatingProfilePosition | null>(null);
+  protected readonly selectedDirectMessageMemberId = this.directMessageSelection.selectedMemberId;
+  protected readonly selectedDirectMessageUserId = this.directMessageSelection.selectedUserId;
+  protected readonly selectedProfileMemberId = this.profileActions.selectedMemberId;
+  protected readonly profilePopoverSource = this.profileActions.source;
+  protected readonly floatingProfilePosition = this.profileActions.floatingPosition;
+  protected readonly memberListProfilePosition = this.profileActions.memberListPosition;
   protected readonly removeFriendMenuMemberId = signal<string | null>(null);
   protected readonly removeFriendCandidateId = signal<string | null>(null);
-  protected readonly discoveryView = this.appNavigation.discoveryView;
 
-  // Custom status state: prompt is random text, customStatusText is user-saved text.
-  protected readonly thoughtBubblePrompt = this.userStatusService.thoughtBubblePrompt;
-  protected readonly customStatusText = this.userStatusService.customStatusText;
-  protected readonly thoughtBubbleText = this.userStatusService.thoughtBubbleText;
-  protected readonly hasCustomStatus = this.userStatusService.hasCustomStatus;
-  protected readonly statusDraft = this.userStatusService.statusDraft;
-  protected readonly statusPreviewText = this.userStatusService.statusPreviewText;
+  // Discovery page state
+  protected readonly discoveryView = this.discoveryState.view;
+  protected readonly activeDiscoveryCategory = this.discoveryState.selectedCategory;
+  protected readonly activeDiscoveryCategories = this.discoveryState.categories;
+  protected readonly enabledDiscoveryCategories = this.discoveryState.enabledCategories;
+  protected readonly discoveryTitle = this.discoveryState.title;
 
-  // Invite modal state is kept here so any invite button can open the same panel.
-  protected readonly inviteSearchTerm = signal('');
-  protected readonly inviteLinkCopied = signal(false);
-  protected readonly invitedFriendIds = signal<Set<string>>(new Set());
-  protected readonly serverInviteLink = 'https://discord.gg/KARjRrAQf';
-  protected readonly currentDiscoveryContent = computed(() => discoveryContent(this.discoveryView()));
-  protected readonly activeDiscoveryCategories = computed(() => this.currentDiscoveryContent().categories);
-  protected readonly discoveryTitle = computed(() => this.currentDiscoveryContent().title);
-  protected readonly discoverySearchLabel = computed(() => this.currentDiscoveryContent().searchLabel);
-  protected readonly discoverySearchPlaceholder = computed(() => this.currentDiscoveryContent().searchPlaceholder);
-  // These read-only values come from services so the template can render data.
+  // Profile status and thought bubble state
+  protected readonly thoughtBubblePrompt = this.profileActions.thoughtBubblePrompt;
+  protected readonly customStatusText = this.profileActions.customStatusText;
+  protected readonly thoughtBubbleText = this.profileActions.thoughtBubbleText;
+  protected readonly hasCustomStatus = this.profileActions.hasCustomStatus;
+  protected readonly statusDraft = this.profileActions.statusDraft;
+  protected readonly statusPreviewText = this.profileActions.statusPreviewText;
+
+  // Invite modal state
+  protected readonly inviteSearchTerm = this.inviteState.searchTerm;
+  protected readonly inviteLinkCopied = this.inviteState.linkCopied;
+  protected readonly invitedFriendIds = this.inviteState.invitedFriendIds;
+  protected readonly serverInviteLink = this.inviteState.link;
+
+  // Server and channel state
   protected readonly servers = this.serverService.servers;
   protected readonly selectedServerId = this.serverService.selectedServerId;
   protected readonly selectedServer = this.serverService.selectedServer;
-  protected readonly channelCategories = computed(() => {
-    return this.channelCategoryService.categoriesForServer(this.selectedServerId());
-  });
+  protected readonly channelCategories = this.channelViewState.categories;
+  protected readonly channels = this.channelViewState.channels;
+  protected readonly selectedChannelName = this.channelViewState.selectedChannelName;
+  protected readonly selectedChannel = this.channelViewState.selectedChannel;
+  protected readonly mobileChannels = this.channelViewState.mobileChannels;
+  protected readonly informationChannels = this.channelViewState.informationChannels;
+  protected readonly textChannels = this.channelViewState.textChannels;
+  protected readonly voiceChannels = this.channelViewState.voiceChannels;
+  protected readonly connectedVoiceChannel = this.channelViewState.connectedVoiceChannel;
+  protected readonly voiceConnected = this.channelViewState.voiceConnected;
+  protected readonly voiceConnectionLabel = this.channelViewState.voiceConnectionLabel;
+  protected readonly members = this.serverMemberState.members;
+  protected readonly serverMembers = this.serverMemberState.serverMembers;
 
-  // Computed values re-run automatically when any signal they read changes.
-  protected readonly channels = computed(() => {
-    return this.channelService.channelsForServer(this.selectedServerId());
-  });
-  protected readonly selectedChannelName = computed(() => {
-    return this.channelService.selectedChannelName(this.selectedServerId());
-  });
-  protected readonly selectedChannel = computed(() => {
-    return this.channelService.selectedChannel(this.selectedServerId());
-  });
-  protected readonly mobileChannels = computed(() => [
-    this.selectedChannel(),
-    ...this.channels().filter((channel) => channel.name !== this.selectedChannelName()),
-  ]);
-  protected readonly informationChannels = computed(() => {
-    const category = this.channelCategoryForKind('information');
-
-    if (category) {
-      return this.channels().filter((channel) => channel.categoryId === category.id);
-    }
-
-    if (this.channelCategoryService.categoriesLoadedForServer(this.selectedServerId())) {
-      return [];
-    }
-
-    return this.channels().filter((channel) => ['welcome-and-rules', 'notes-resources'].includes(channel.name));
-  });
-  protected readonly textChannels = computed(() => {
-    const textCategory = this.channelCategoryForKind('text');
-    const informationCategory = this.channelCategoryForKind('information');
-
-    if (textCategory) {
-      return this.channels().filter((channel) => {
-        return channel.categoryId === textCategory.id || (channel.categoryId == null && channel.serverId === this.selectedServerId());
-      });
-    }
-
-    if (this.channelCategoryService.categoriesLoadedForServer(this.selectedServerId())) {
-      return this.channels().filter((channel) => channel.categoryId !== informationCategory?.id);
-    }
-
-    const informationChannelNames = new Set(this.informationChannels().map((channel) => channel.name));
-    return this.channels().filter((channel) => !informationChannelNames.has(channel.name));
-  });
-  protected readonly voiceChannels = computed(() => {
-    // New servers can store their own voice channels from the selected template.
-    if (this.selectedServer().voiceChannels) {
-      return this.selectedServer().voiceChannels;
-    }
-
-    return ['Lounge'];
-  });
-  protected readonly connectedVoiceChannel = computed(() => {
-    return this.voiceState.connectedChannelFor(this.selectedServerId());
-  });
-  protected readonly voiceConnected = this.voiceState.voiceConnected;
-  protected readonly voiceConnectionLabel = computed(() => {
-    return this.voiceState.connectionLabel(this.servers());
-  });
-  protected readonly onlineUserIds = this.presenceService.onlineUserIds;
-  protected readonly members = this.memberService.members;
-  protected readonly serverMembers = computed(() => {
-    const currentUserId = this.currentUser()?.id;
-
-    return this.memberService
-      .membersForServer(this.selectedServerId(), currentUserId)
-      .map((member) => {
-        if (member.id === currentUserId) {
-          return { ...member, status: this.currentMemberStatus() };
-        }
-
-        return {
-          ...member,
-          status: this.onlineStatusFor(member.id),
-        };
-      });
-  });
-  protected readonly friends = computed(() => {
-    return this.friendRequestService.friends().map((friend) => {
-      const member = this.friendItemToMember(friend);
-
-      return {
-        ...member,
-        status: this.onlineStatusFor(member.id),
-      };
-    });
-  });
-  protected readonly friendRows = computed(() => {
-    const rowsById = new Map<string, MemberItem>();
-
-    for (const friend of this.friends()) {
-      rowsById.set(friend.id, friend);
-    }
-
-    for (const userId of this.directMessageService.directMessageUserIds()) {
-      if (userId === this.currentUser()?.id || rowsById.has(userId)) {
-        continue;
-      }
-
-      const member = this.displayMemberById(userId);
-
-      if (member) {
-        rowsById.set(userId, member);
-      }
-    }
-
-    return [...rowsById.values()]
-      .map((friend) => ({
-        ...friend,
-        messageCount: this.directMessageService.messageCountForUser(friend.id),
-        latestMessageId: this.directMessageService.latestMessageIdForUser(friend.id),
-        unreadCount: this.directMessageService.unreadCountForUser(friend.id),
-      }))
-      .sort((left, right) => {
-        if (left.latestMessageId !== right.latestMessageId) {
-          return right.latestMessageId - left.latestMessageId;
-        }
-
-        return left.name.localeCompare(right.name);
-      });
-  });
-  protected readonly backendFriendIds = computed(() => new Set(this.friendRequestService.friends().map((friend) => friend.id)));
-  protected readonly inviteFriendRows = computed(() => {
-    const searchTerm = this.inviteSearchTerm().trim().toLowerCase();
-    const serverMemberIds = new Set(this.serverMembers().map((m) => m.id));
-
-    return this.friends().filter((friend) => {
-      if (serverMemberIds.has(friend.id)) return false;
-      if (!searchTerm) return true;
-
-      return (
-        friend.name.toLowerCase().includes(searchTerm) ||
-        friend.username.toLowerCase().includes(searchTerm)
-      );
-    });
-  });
+  // Friends and direct messages
+  protected readonly friends = this.friendState.friends;
+  protected readonly friendRows = this.friendState.rows;
+  protected readonly inviteFriendRows = this.inviteState.friendRows;
   protected readonly selectedDirectMessageMember = computed(() => this.displayMemberById(this.selectedDirectMessageMemberId()));
   protected readonly selectedDirectMessageUser = this.selectedDirectMessageMember;
   protected readonly selectedProfileMember = computed(() => this.displayMemberById(this.selectedProfileMemberId()));
+  protected readonly selectedProfileCanBeRemoved = computed(() => {
+    const profile = this.selectedProfileMember();
+
+    return profile ? this.canRemoveFriend(profile.id) : false;
+  });
   protected readonly removeFriendCandidate = computed(() => this.displayMemberById(this.removeFriendCandidateId()));
-  protected readonly footerStatusText = computed(() => {
-    // Custom status wins; otherwise show voice state or normal presence.
-    return this.customStatusText() ?? (this.voiceConnected() ? 'In voice' : this.currentPresenceLabel());
-  });
+
+  // Current user and permission state
+  protected readonly footerStatusText = this.userControls.footerStatusText;
   protected readonly downloadAppStepCompleted = signal(false);
-  protected readonly footerUserName = computed(() => {
-    return this.currentUser()?.name.split(/\s+/)[0]?.toLowerCase() ?? '';
-  });
-  protected readonly currentUserMember = computed(() => {
-    const currentUserId = this.currentUser()?.id ?? null;
-    return this.displayMemberById(currentUserId);
-  });
-  protected readonly currentServerMember = computed(() => {
-    const currentUserId = this.currentUser()?.id;
-
-    return this.serverMembers().find((member) => member.id === currentUserId) ?? null;
-  });
-  protected readonly currentUserCanManageChannels = computed(() => {
-    const member = this.currentServerMember();
-
-    return member?.isOwner === true || member?.role === 'Admin';
-  });
-  protected readonly footerUserTag = computed(() => {
-    return this.currentUserMember()?.username ?? this.currentUser()?.email ?? '';
-  });
-  protected readonly currentPresenceLabel = computed(() => this.presenceLabel(this.currentPresence()));
+  protected readonly footerUserName = this.userControls.footerUserName;
+  protected readonly currentUserMember = this.userControls.currentUserMember;
+  protected readonly currentServerMember = this.serverMemberState.currentServerMember;
+  protected readonly currentUserCanManageChannels = this.serverMemberState.currentUserCanManageChannels;
+  protected readonly footerUserTag = this.userControls.footerUserTag;
 
   constructor() {
     effect(() => {
@@ -404,16 +276,12 @@ export class App {
           this.serverService.refreshServerDetailsFromApi();
           this.presenceService.connect();
           this.directMessageService.loadConversationSummaries();
-          this.friendRequestService.loadFriends();
-          this.friendRequestService.loadPendingRequests();
-          this.friendRequestService.loadOutgoingRequests();
+          this.friendState.load();
         });
       } else {
         untracked(() => {
           this.presenceService.disconnect();
-          this.friendRequestService.friends.set([]);
-          this.friendRequestService.pendingRequests.set([]);
-          this.friendRequestService.outgoingRequests.set([]);
+          this.friendState.clear();
         });
       }
     });
@@ -438,75 +306,50 @@ export class App {
 
   protected selectServer(serverId: string) {
     // Close overlays before changing the main app context.
-    this.directMessageService.clearActiveConversation();
+    this.directMessageSelection.clear();
     this.closeDownloadModal();
     this.closeCreateServerModal();
     this.closeChannelSidebarOverlays();
     this.closeInviteModal();
     this.closeServerMenu();
-    this.serverService.selectServer(serverId);
-    this.appNavigation.openServer(serverId, this.selectedChannelName());
+    this.serverActions.selectServer(serverId);
   }
 
   protected openDiscovery(view: DiscoveryView = 'servers') {
-    this.directMessageService.clearActiveConversation();
-    this.closeDownloadModal();
-    this.closeCreateServerModal();
-    this.closeChannelSidebarOverlays();
-    this.closeInviteModal();
-    this.closeServerMenu();
-    this.closeUserMenu();
-    this.closeProfile();
-    this.closeRemoveFriendMenu();
-    this.resetServerSearch();
+    this.directMessageSelection.clear();
+    this.closeMainViewOverlays();
     this.appNavigation.openDiscovery(view);
-    this.selectedDirectMessageMemberId.set(null);
+    this.discoveryState.resetCategory();
     this.hideRailTooltip();
   }
 
+  protected selectDiscoveryCategory(category: string) {
+    this.discoveryState.setCategory(category);
+  }
+
+  protected isDiscoveryCategoryEnabled(category: string) {
+    return this.enabledDiscoveryCategories().includes(category);
+  }
+
   protected openEvents() {
-    this.directMessageService.clearActiveConversation();
-    this.closeDownloadModal();
-    this.closeCreateServerModal();
-    this.closeChannelSidebarOverlays();
-    this.closeInviteModal();
-    this.closeServerMenu();
-    this.closeUserMenu();
-    this.closeProfile();
-    this.closeRemoveFriendMenu();
-    this.resetServerSearch();
+    this.directMessageSelection.clear();
+    this.closeMainViewOverlays();
     this.appNavigation.openEvents(this.selectedServerId());
-    this.selectedDirectMessageMemberId.set(null);
   }
 
   protected reorderServers(draggedServerId: string, targetServerId: string, position: 'before' | 'after') {
-    this.serverService.reorderServers(draggedServerId, targetServerId, position);
+    this.serverActions.reorderServers(draggedServerId, targetServerId, position);
   }
 
   protected leaveSelectedServer() {
-    const leavingServerId = this.selectedServerId();
-    const connectedVoice = this.connectedVoice();
-    const currentUserId = this.currentUser()?.id;
-
-    if (connectedVoice?.serverId === leavingServerId) {
-      this.leaveVoiceChannel();
-    }
-
-    if (currentUserId) {
-      this.memberService.removeMemberFromServer(leavingServerId, currentUserId);
-    }
-
-    const nextServer = this.serverService.leaveServer(leavingServerId);
     this.closeServerMenu();
     this.closeInviteModal();
     this.closeProfile();
-    this.selectedDirectMessageMemberId.set(null);
-    this.channelService.selectChannel(nextServer.id, this.channelService.selectedChannelName(nextServer.id));
-    this.appNavigation.openServer(nextServer.id, this.channelService.selectedChannelName(nextServer.id));
+    this.serverActions.leaveSelectedServer();
   }
 
   protected selectChannel(channelName: string) {
-    this.directMessageService.clearActiveConversation();
+    this.directMessageSelection.clear();
     this.closeDownloadModal();
     this.closeCreateServerModal();
     this.closeChannelSidebarOverlays();
@@ -518,33 +361,20 @@ export class App {
   }
 
   protected openFriends() {
-    this.directMessageService.clearActiveConversation();
-    this.closeDownloadModal();
-    this.closeCreateServerModal();
-    this.closeChannelSidebarOverlays();
-    this.closeInviteModal();
-    this.closeServerMenu();
-    this.closeUserMenu();
-    this.closeProfile();
-    this.resetServerSearch();
+    this.directMessageSelection.clear();
+    this.closeMainViewOverlays();
     this.appNavigation.openFriends();
-    this.selectedDirectMessageMemberId.set(null);
   }
 
   protected setFriendFilter(filter: FriendFilter) {
-    this.friendFilter.set(filter);
+    this.friendState.setFilter(filter);
     this.openFriends();
   }
 
   protected openDirectMessage(memberId: string) {
-    this.closeUserMenu();
-    this.closeServerMenu();
-    this.closeRemoveFriendMenu();
+    this.closeFloatingOverlays();
     this.resetServerSearch();
-    this.directMessageService.clearUnreadForUser(memberId);
-    this.selectedDirectMessageMemberId.set(memberId);
-    this.selectedProfileMemberId.set(null);
-    this.appNavigation.openDirectMessage();
+    this.directMessageSelection.open(memberId);
   }
 
   protected sendProfileDirectMessage(memberId: string, text: string) {
@@ -562,34 +392,17 @@ export class App {
   }
 
   protected addAdminRole(memberId: string) {
-    this.memberService.addAdminRole(this.selectedServerId(), memberId);
+    this.serverMemberState.addAdminRole(memberId);
   }
 
   protected removeAdminRole(memberId: string) {
-    this.memberService.removeAdminRole(this.selectedServerId(), memberId);
+    this.serverMemberState.removeAdminRole(memberId);
   }
 
   protected openProfile(memberId: string, source: ProfilePopoverSource = 'member-list') {
-    this.closeUserMenu();
-    this.closeServerMenu();
-    this.closeRemoveFriendMenu();
+    this.closeMenus();
     this.resetServerSearch();
-    this.userStatusService.randomizePromptIfNoCustomStatus();
-
-    if (memberId === this.currentUser()?.id && source === 'floating') {
-      source = 'footer';
-    }
-
-    if (source !== 'floating') {
-      this.floatingProfilePosition.set(null);
-    }
-
-    if (source !== 'member-list') {
-      this.memberListProfilePosition.set(null);
-    }
-
-    this.profilePopoverSource.set(source);
-    this.selectedProfileMemberId.set(memberId);
+    this.profileActions.openProfile(memberId, source);
   }
 
   protected openAnchoredProfile(request: ProfileOpenRequest) {
@@ -597,8 +410,9 @@ export class App {
       return;
     }
 
-    this.openProfile(request.memberId, 'floating');
-    this.floatingProfilePosition.set(this.floatingPositionFor(request.anchor));
+    this.closeMenus();
+    this.resetServerSearch();
+    this.profileActions.openFloatingProfile(request);
   }
 
   protected openMemberListProfile(event: MouseEvent, memberId: string) {
@@ -608,18 +422,21 @@ export class App {
       return;
     }
 
-    this.openProfile(memberId, 'member-list');
-    this.memberListProfilePosition.set(this.memberListPositionFor(target.getBoundingClientRect()));
+    this.closeMenus();
+    this.resetServerSearch();
+    this.profileActions.openMemberListProfile({ memberId, anchor: target.getBoundingClientRect() });
   }
 
   protected openMemberListProfileFromRequest(request: MemberListProfileRequest) {
-    this.openProfile(request.memberId, 'member-list');
-    this.memberListProfilePosition.set(this.memberListPositionFor(request.anchor));
+    this.closeMenus();
+    this.resetServerSearch();
+    this.profileActions.openMemberListProfile(request);
   }
 
   protected openDirectMessageProfileFromRequest(request: DirectMessageProfileRequest) {
-    this.openProfile(request.memberId, 'member-list');
-    this.memberListProfilePosition.set(this.memberListPositionFor(request.anchor));
+    this.closeMenus();
+    this.resetServerSearch();
+    this.profileActions.openMemberListProfile(request);
   }
 
   protected openProfileByName(name: string) {
@@ -631,92 +448,27 @@ export class App {
   }
 
   protected canRemoveFriend(memberId: string) {
-    if (this.backendFriendIds().has(memberId)) {
-      return true;
-    }
-
-    const member = this.displayMemberById(memberId);
-
-    if (!member) {
-      return false;
-    }
-
-    const memberUsername = member.username.trim().toLowerCase();
-
-    return this.friends().some((friend) => {
-      return (
-        friend.id === member.id ||
-        friend.username.trim().toLowerCase() === memberUsername
-      );
-    });
+    return this.friendState.canRemoveFriend(memberId);
   }
 
   protected hasOutgoingFriendRequest(memberId: string) {
-    if (this.outgoingFriendRequests().some((request) => request.toUserId === memberId)) {
-      return true;
-    }
-
-    const member = this.displayMemberById(memberId);
-
-    if (!member) {
-      return false;
-    }
-
-    const memberUsername = member.username.trim().toLowerCase();
-
-    return this.outgoingFriendRequests().some((request) => {
-      return request.toUsername?.trim().toLowerCase() === memberUsername;
-    });
+    return this.friendState.hasOutgoingFriendRequest(memberId);
   }
 
   protected memberInitials(member: MemberItem | null | undefined) {
-    // Initials are display-only, so we derive them from the current name.
-    return this.initialsFromName(member?.name) || '?';
-  }
-
-  private initialsFromName(name: string | null | undefined) {
-    return name
-      ?.trim()
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase())
-      .join('') ?? '';
+    return memberInitials(member);
   }
 
   protected memberAvatarClass(member: MemberItem | null | undefined) {
-    // Avatar colors are UI styling, not database data.
-    if (!member) {
-      return 'bg-zinc-500';
-    }
-
-    const avatarClasses = ['bg-yellow-400', 'bg-indigo-400', 'bg-amber-400', 'bg-zinc-500', 'bg-rose-400'];
-    const charTotal = [...member.id].reduce((total, char) => total + char.charCodeAt(0), 0);
-
-    return avatarClasses[charTotal % avatarClasses.length];
+    return memberAvatarClass(member);
   }
 
   protected serverInitials(serverName: string) {
-    const words = serverName
-      .split(/\s+/)
-      .map((word) => word.replace(/[^a-zA-Z0-9]/g, ''))
-      .filter(Boolean);
-
-    if (words.length === 0) {
-      return 's';
-    }
-
-    if (words.length === 1) {
-      return words[0].slice(0, 2);
-    }
-
-    return words.slice(0, 2).map((word) => word[0]).join('');
+    return serverInitials(serverName);
   }
 
   protected closeProfile() {
-    this.selectedProfileMemberId.set(null);
-    this.floatingProfilePosition.set(null);
-    this.memberListProfilePosition.set(null);
+    this.profileActions.closeProfile();
   }
 
   protected toggleRemoveFriendMenu(memberId: string) {
@@ -729,9 +481,7 @@ export class App {
   }
 
   protected openDownloadModal() {
-    this.closeProfile();
-    this.closeUserMenu();
-    this.closeServerMenu();
+    this.closeFloatingOverlays();
     this.closeCreateServerModal();
     this.closeStatusModal();
     this.closeInviteModal();
@@ -744,14 +494,7 @@ export class App {
   }
 
   protected openCreateServerModal() {
-    this.closeProfile();
-    this.closeUserMenu();
-    this.closeServerMenu();
-    this.closeDownloadModal();
-    this.closeStatusModal();
-    this.closeInviteModal();
-    this.closeChannelSidebarOverlays();
-    this.hideRailTooltip();
+    this.prepareForServerModal();
     this.serverModalMode.set('create');
     this.createServerModalVisible.set(true);
   }
@@ -761,14 +504,7 @@ export class App {
       return;
     }
 
-    this.closeProfile();
-    this.closeUserMenu();
-    this.closeServerMenu();
-    this.closeDownloadModal();
-    this.closeStatusModal();
-    this.closeInviteModal();
-    this.closeChannelSidebarOverlays();
-    this.hideRailTooltip();
+    this.prepareForServerModal();
     this.serverModalMode.set('edit');
     this.createServerModalVisible.set(true);
   }
@@ -782,13 +518,8 @@ export class App {
       return;
     }
 
-    this.closeProfile();
-    this.closeUserMenu();
-    this.closeServerMenu();
-    this.closeDownloadModal();
-    this.closeCreateServerModal();
-    this.closeStatusModal();
-    this.closeInviteModal();
+    this.closeFloatingOverlays();
+    this.closeModals();
     this.hideRailTooltip();
     this.channelSidebarActions.requestCreateChannel('text');
   }
@@ -798,46 +529,73 @@ export class App {
   }
 
   protected closeSidebarOverlays() {
-    this.closeProfile();
-    this.closeUserMenu();
-    this.closeServerMenu();
+    this.closeFloatingOverlays();
     this.closeDownloadModal();
     this.closeCreateServerModal();
     this.closeStatusModal();
     this.closeChannelSidebarOverlays();
   }
 
+  private closeMenus() {
+    this.closeUserMenu();
+    this.closeServerMenu();
+    this.closeRemoveFriendMenu();
+  }
+
+  private closeFloatingOverlays() {
+    this.closeProfile();
+    this.closeMenus();
+  }
+
+  private closeModals() {
+    this.closeDownloadModal();
+    this.closeCreateServerModal();
+    this.closeStatusModal();
+    this.closeInviteModal();
+  }
+
+  private closeMainViewOverlays() {
+    this.closeFloatingOverlays();
+    this.closeModals();
+    this.closeChannelSidebarOverlays();
+    this.resetServerSearch();
+  }
+
+  private prepareForServerModal() {
+    this.closeFloatingOverlays();
+    this.closeDownloadModal();
+    this.closeStatusModal();
+    this.closeInviteModal();
+    this.closeChannelSidebarOverlays();
+    this.hideRailTooltip();
+  }
+
   protected openStatusModal() {
-    this.userStatusService.startEditingStatus();
-    this.statusModalVisible.set(true);
+    this.profileActions.openStatusModal();
   }
 
   protected closeStatusModal() {
-    this.statusModalVisible.set(false);
+    this.profileActions.closeStatusModal();
   }
 
   protected openInviteModal() {
-    this.closeProfile();
-    this.closeUserMenu();
-    this.closeServerMenu();
+    this.closeFloatingOverlays();
     this.closeDownloadModal();
     this.closeCreateServerModal();
     this.closeChannelSidebarOverlays();
     this.closeStatusModal();
     this.hideToolbarTooltip();
-    this.inviteSearchTerm.set('');
-    this.inviteLinkCopied.set(false);
-    this.invitedFriendIds.set(new Set());
-    this.inviteModalVisible.set(true);
+    this.inviteState.open();
   }
 
   protected closeInviteModal() {
-    this.inviteModalVisible.set(false);
+    this.inviteState.close();
   }
 
   protected toggleServerMenu() {
     this.closeProfile();
     this.closeUserMenu();
+    this.closeRemoveFriendMenu();
     this.closeDownloadModal();
     this.closeCreateServerModal();
     this.closeChannelSidebarOverlays();
@@ -845,75 +603,42 @@ export class App {
     this.serverMenuVisible.update((visible) => !visible);
   }
 
-  protected channelCategoryForKind(categoryKind: ChannelCategoryKind) {
-    return this.channelCategoryService.categoryForKind(this.selectedServerId(), categoryKind);
-  }
-
-  private defaultChannelCategoryLabel(categoryKind: ChannelCategoryKind) {
-    return categoryKind === 'information'
-      ? 'Information'
-      : categoryKind === 'text'
-        ? 'Text Channels'
-        : 'Voice Channels';
-  }
-
   protected closeServerMenu() {
     this.serverMenuVisible.set(false);
   }
 
   protected updateInviteSearchValue(value: string) {
-    this.inviteSearchTerm.set(value);
+    this.inviteState.updateSearch(value);
   }
 
   protected inviteFriend(friendId: string) {
-    const currentUser = this.currentUser();
-
-    if (!currentUser) {
-      return;
-    }
-
-    const server = this.selectedServer();
-    const inviteText = [
-      this.serverInviteLink,
-      `::server-invite:${encodeURIComponent(server.id)}:${encodeURIComponent(server.name)}:${this.serverMembers().length}::`,
-    ].join('\n');
-
-    this.directMessageService.addMessage(friendId, inviteText, currentUser);
-    this.invitedFriendIds.update((ids) => new Set([...ids, friendId]));
+    this.inviteState.inviteFriend(friendId);
   }
 
   protected joinServerFromInvite(invite: { serverId: string; serverName: string }) {
-    this.serverService.joinServer(invite.serverId, invite.serverName, (server) => {
-      this.closeProfile();
-      this.closeInviteModal();
-      this.selectedDirectMessageMemberId.set(null);
-      this.channelService.selectChannel(server.id, this.channelService.selectedChannelName(server.id));
-      this.appNavigation.openServer(server.id, this.channelService.selectedChannelName(server.id));
-      this.memberService.loadMembersForServer(server.id);
-    });
+    this.closeProfile();
+    this.closeInviteModal();
+    this.serverActions.joinServerFromInvite(invite);
   }
 
   protected copyServerInviteLink() {
-    // Clipboard can fail in tests or older browsers, so the UI still shows feedback.
-    void navigator.clipboard?.writeText(this.serverInviteLink).catch(() => undefined);
-    this.inviteLinkCopied.set(true);
+    this.inviteState.copyLink();
   }
 
   protected updateStatusDraftValue(value: string) {
-    this.userStatusService.updateDraft(value);
+    this.profileActions.updateStatusDraft(value);
   }
 
   protected clearStatusDraft() {
-    this.userStatusService.clearDraft();
+    this.profileActions.clearStatusDraft();
   }
 
   protected saveCustomStatus() {
-    this.userStatusService.saveDraft();
-    this.closeStatusModal();
+    this.profileActions.saveCustomStatus();
   }
 
   protected deleteCustomStatus() {
-    this.userStatusService.deleteCustomStatus();
+    this.profileActions.deleteCustomStatus();
   }
 
   protected removeFriend(memberId: string) {
@@ -932,7 +657,7 @@ export class App {
       return;
     }
 
-    this.friendRequestService.removeFriend(memberId, () => {
+    this.friendState.removeFriend(memberId, () => {
       this.closeProfile();
     });
     this.closeProfile();
@@ -940,35 +665,21 @@ export class App {
   }
 
   protected sendFriendRequestToUsername(username: string) {
-    this.friendRequestService.sendFriendRequest(username);
+    this.friendState.sendFriendRequest(username);
   }
 
   protected uploadAvatar(dataUrl: string | null) {
-    this.authService.updateAvatar(dataUrl);
+    this.userControls.uploadAvatar(dataUrl);
   }
 
   protected createServer(request: CreateServerRequest) {
-    const template = serverTemplates[request.templateId];
-    const server = this.serverService.addServer(
-      request.name,
-      request.iconDataUrl ?? undefined,
-      template.voiceChannels,
-    );
-
-    this.channelService.addDefaultChannelsForServer(
-      server.id,
-      server.name,
-      template.textChannels,
-    );
-    this.appNavigation.resetToServer();
-    this.closeCreateServerModal();
+    this.serverActions.createServer(request, () => this.closeCreateServerModal());
   }
 
   protected updateServer(request: { name: string; iconDataUrl: string | null }) {
-    this.serverService.updateServer(
+    this.serverActions.updateServer(
       this.selectedServerId(),
-      request.name,
-      request.iconDataUrl,
+      request,
       () => this.closeCreateServerModal(),
     );
   }
@@ -986,40 +697,20 @@ export class App {
     this.userMenuVisible.set(false);
   }
 
-  protected openCurrentUserProfile(userId: string) {
-    if (this.displayMemberById(userId)) {
-      this.openProfile(userId, 'footer');
-      return;
-    }
-
-    this.closeUserMenu();
-  }
-
   protected toggleMute() {
-    this.isMuted.update((muted) => !muted);
+    this.userControls.toggleMute();
   }
 
   protected toggleDeafen() {
-    this.isDeafened.update((deafened) => {
-      const nextValue = !deafened;
-
-      // Discord-style behavior: deafening also mutes the microphone.
-      if (nextValue) {
-        this.isMuted.set(true);
-      }
-
-      return nextValue;
-    });
+    this.userControls.toggleDeafen();
   }
 
   protected joinVoiceChannel(channelName: string) {
     // Store both server and channel so the selected voice state stays scoped.
-    this.closeDownloadModal();
-    this.closeCreateServerModal();
-    this.closeChannelSidebarOverlays();
-    this.closeInviteModal();
-    this.closeUserMenu();
     this.closeProfile();
+    this.closeUserMenu();
+    this.closeModals();
+    this.closeChannelSidebarOverlays();
     this.voiceState.join(this.selectedServerId(), channelName, this.currentUser());
   }
 
@@ -1028,19 +719,7 @@ export class App {
   }
 
   protected setPresence(presence: UserPresence) {
-    this.currentPresence.set(presence);
-  }
-
-  protected presenceLabel(presence: UserPresence) {
-    return presenceLabel(presence);
-  }
-
-  protected presenceDotClass(presence: UserPresence) {
-    return presenceDotClass(presence);
-  }
-
-  protected presenceIcon(presence: UserPresence) {
-    return presenceIcon(presence);
+    this.userControls.setPresence(presence);
   }
 
   protected openUserSettings() {
@@ -1053,12 +732,9 @@ export class App {
     this.closeCreateServerModal();
     this.closeInviteModal();
 
-    if (this.selectedProfileMemberId() === userId) {
-      this.closeProfile();
-      return;
+    if (this.displayMemberById(userId)) {
+      this.profileActions.toggleCurrentUserProfile(userId);
     }
-
-    this.openCurrentUserProfile(userId);
   }
 
   protected toggleMemberList() {
@@ -1066,42 +742,19 @@ export class App {
   }
 
   protected showRailTooltip(event: Event, label: string) {
-    const button = event.currentTarget;
-
-    if (!(button instanceof HTMLElement)) {
-      return;
-    }
-
-    const rect = button.getBoundingClientRect();
-    this.railTooltip.set({
-      label,
-      top: rect.top + rect.height / 2,
-    });
+    this.tooltipState.showRailTooltip(event, label);
   }
 
   protected hideRailTooltip() {
-    this.railTooltip.set(null);
+    this.tooltipState.hideRailTooltip();
   }
 
   protected showToolbarTooltip(event: Event, label: string, placement: 'top' | 'bottom' = 'bottom') {
-    const button = event.currentTarget;
-
-    if (!(button instanceof HTMLElement)) {
-      return;
-    }
-
-    const rect = button.getBoundingClientRect();
-    // Store pixel coordinates because the tooltip is positioned fixed on the page.
-    this.toolbarTooltip.set({
-      label,
-      left: rect.left + rect.width / 2,
-      top: placement === 'top' ? rect.top - 48 : rect.bottom + 8,
-      placement,
-    });
+    this.tooltipState.showToolbarTooltip(event, label, placement);
   }
 
   protected hideToolbarTooltip() {
-    this.toolbarTooltip.set(null);
+    this.tooltipState.hideToolbarTooltip();
   }
 
   protected resetServerSearch() {
@@ -1123,17 +776,9 @@ export class App {
   }
 
   protected logout() {
-    this.closeProfile();
-    this.closeUserMenu();
-    this.closeServerMenu();
-    this.closeDownloadModal();
-    this.closeCreateServerModal();
-    this.closeStatusModal();
-    this.closeInviteModal();
-    this.selectedDirectMessageMemberId.set(null);
-    this.voiceState.disconnect();
-    this.appNavigation.resetToServer();
-    this.authService.logout();
+    this.closeFloatingOverlays();
+    this.closeModals();
+    this.userControls.logout();
   }
 
   private displayMemberById(memberId: string | null) {
@@ -1141,104 +786,11 @@ export class App {
       return undefined;
     }
 
-    return this.memberService.memberById(memberId) ?? this.friends().find((friend) => friend.id === memberId) ?? this.currentUserAsMember(memberId);
+    const currentUserMember = this.currentUserMember();
+
+    return this.memberService.memberById(memberId) ??
+      this.friends().find((friend) => friend.id === memberId) ??
+      (currentUserMember?.id === memberId ? currentUserMember : undefined);
   }
 
-  private currentUserName(memberId: string) {
-    const currentUser = this.currentUser();
-    return currentUser?.id === memberId ? currentUser.name : null;
-  }
-
-  private currentUserAsMember(memberId: string): MemberItem | undefined {
-    const currentUser = this.currentUser();
-
-    if (currentUser?.id !== memberId) {
-      return undefined;
-    }
-
-    return {
-      id: currentUser.id,
-      name: currentUser.name,
-      username: currentUser.email,
-      role: 'Member',
-      status: this.currentMemberStatus(),
-      about: 'New to the server.',
-      memberSince: 'Today',
-      mutualServers: 0,
-      mutualFriends: 0,
-      avatarDataUrl: currentUser.avatarDataUrl,
-    };
-  }
-
-  private currentMemberStatus(): MemberItem['status'] {
-    const presence = this.currentPresence();
-
-    if (presence === 'idle') {
-      return 'idle';
-    }
-
-    return presence === 'invisible' ? 'offline' : 'online';
-  }
-
-  private onlineStatusFor(memberId: string): MemberItem['status'] {
-    return this.onlineUserIds().has(memberId) ? 'online' : 'offline';
-  }
-
-  private floatingPositionFor(anchor: DOMRect): FloatingProfilePosition {
-    const popoverWidth = 302;
-    const popoverHeight = 514;
-    const gap = 12;
-    const padding = 8;
-    const maxLeft = Math.max(padding, window.innerWidth - popoverWidth - padding);
-    const maxTop = Math.max(padding, window.innerHeight - popoverHeight - padding);
-    const preferredLeft = anchor.right + gap;
-    const fallbackLeft = anchor.left - popoverWidth - gap;
-    const left = this.clamp(preferredLeft <= maxLeft ? preferredLeft : fallbackLeft, padding, maxLeft);
-    const top = this.clamp(anchor.top - 32, padding, maxTop);
-
-    return { left, top };
-  }
-
-  private memberListPositionFor(anchor: DOMRect): FloatingProfilePosition {
-    const popoverWidth = 302;
-    const popoverHeight = 514;
-    const gap = 16;
-    const padding = 8;
-    const maxLeft = Math.max(padding, window.innerWidth - popoverWidth - padding);
-    const maxTop = Math.max(padding, window.innerHeight - popoverHeight - padding);
-    const left = this.clamp(anchor.left - popoverWidth - gap, padding, maxLeft);
-    const top = this.clamp(anchor.top, padding, maxTop);
-
-    return { left, top };
-  }
-
-  private clamp(value: number, min: number, max: number) {
-    return Math.min(Math.max(value, min), max);
-  }
-
-  private friendItemToMember(friend: FriendItem): MemberItem {
-    const seededMember = this.memberService.memberById(friend.id);
-
-    if (seededMember) {
-      return {
-        ...seededMember,
-        name: friend.name,
-        username: friend.username,
-        avatarDataUrl: friend.avatarDataUrl ?? seededMember.avatarDataUrl ?? null,
-      };
-    }
-
-    return {
-      id: friend.id,
-      name: friend.name,
-      username: friend.username,
-      role: 'Friend',
-      status: 'offline',
-      about: '',
-      memberSince: 'Recently',
-      mutualServers: 0,
-      mutualFriends: 0,
-      avatarDataUrl: friend.avatarDataUrl ?? null,
-    };
-  }
 }

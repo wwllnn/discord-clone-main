@@ -7,9 +7,13 @@ import { discoveryContent, DiscoveryView } from '../../data/discovery';
   selector: 'app-discovery-page',
   imports: [NgClass, LucideCheck],
   templateUrl: './discovery-page.html',
+  host: {
+    class: 'flex min-h-0 flex-1',
+  },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DiscoveryPage {
   readonly view = input.required<DiscoveryView>();
-  readonly content = computed(() => discoveryContent(this.view()));
+  readonly category = input.required<string>();
+  readonly content = computed(() => discoveryContent(this.view(), this.category()));
 }

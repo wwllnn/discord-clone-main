@@ -12,6 +12,7 @@ import {
 import { CreateEventModal } from '../create-event-modal/create-event-modal';
 import { ServerEventInterestedUser, ServerEventItem, ServerEventRequest } from '../../models/server-event.model';
 import { ServerEventService } from '../../services/server-event';
+import { initialsFromName } from '../../utils/display-helpers';
 
 @Component({
   selector: 'app-server-events-page',
@@ -164,14 +165,7 @@ export class ServerEventsPage {
   }
 
   protected eventInitials(title: string) {
-    const words = title
-      .split(/\s+/)
-      .map((word) => word.replace(/[^a-zA-Z0-9]/g, ''))
-      .filter(Boolean);
-
-    if (words.length === 0) return 'ev';
-    if (words.length === 1) return words[0].slice(0, 2).toLowerCase();
-    return words.slice(0, 2).map((word) => word[0]).join('').toLowerCase();
+    return (initialsFromName(title) || 'ev').toLowerCase();
   }
 
   protected visibleInterestedUsers(event: ServerEventItem) {
@@ -183,13 +177,6 @@ export class ServerEventsPage {
   }
 
   protected interestedUserInitials(user: ServerEventInterestedUser) {
-    const words = user.name
-      .split(/\s+/)
-      .map((word) => word.replace(/[^a-zA-Z0-9]/g, ''))
-      .filter(Boolean);
-
-    if (words.length === 0) return user.username.slice(0, 2).toLowerCase();
-    if (words.length === 1) return words[0].slice(0, 2).toLowerCase();
-    return words.slice(0, 2).map((word) => word[0]).join('').toLowerCase();
+    return (initialsFromName(user.name) || user.username.slice(0, 2)).toLowerCase();
   }
 }

@@ -173,7 +173,6 @@ export class ChannelSidebar {
   }
 
   protected selectChannel(channelName: string) {
-    this.sidebarActionStarted.emit();
     this.closeCreateChannelModal();
     this.closeCategoryContextMenu();
     this.serverSearch.reset();
@@ -191,7 +190,6 @@ export class ChannelSidebar {
       return;
     }
 
-    this.sidebarActionStarted.emit();
     this.closeCreateChannelModal();
     this.closeCategoryContextMenu();
     this.channelModalMode.set('create');

@@ -82,22 +82,26 @@ button:disabled,
 }
 
 .modal-backdrop-out .modal-panel,
-.modal-backdrop-out .create-server-modal-panel,
-.modal-host-out .modal-panel,
-.modal-host-out .create-server-modal-panel {
+.modal-host-out .modal-panel {
   animation: modal-panel-out 180ms cubic-bezier(0.4, 0, 1, 1) both;
 }
 
-.modal-panel,
-.create-server-modal-panel {
+.modal-panel {
   animation: modal-panel-in 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  transition:
+    transform 260ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 220ms ease-out;
+  transform-origin: center center;
+  will-change: transform, opacity;
+}
+
+.modal-resize {
   transition:
     height 260ms cubic-bezier(0.16, 1, 0.3, 1),
     max-height 260ms cubic-bezier(0.16, 1, 0.3, 1),
     transform 260ms cubic-bezier(0.16, 1, 0.3, 1),
     opacity 220ms ease-out;
-  transform-origin: center center;
-  will-change: height, transform, opacity;
+  will-change: height, max-height, transform, opacity;
 }
 
 .create-server-step {
@@ -263,7 +267,6 @@ button:disabled,
 @media (prefers-reduced-motion: reduce) {
   .modal-backdrop,
   .modal-panel,
-  .create-server-modal-panel,
   .create-server-step,
   .invite-voice-row,
   .invite-voice-progress {
@@ -271,7 +274,7 @@ button:disabled,
   }
 
   .modal-panel,
-  .create-server-modal-panel {
+  .modal-resize {
     transition: none;
   }
 
